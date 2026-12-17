@@ -189,10 +189,10 @@ function initMap(){
  if (!window.maplibregl) { $('map').innerHTML = '<p class="note" style="padding:20px">The map library could not load. Check your connection and reload.</p>'; return; }
  try {
  let styled = false, fellBack = false;
- map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/dark', bounds: [[79.45, 5.85], [82.05, 9.9]], fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true } });
+ map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/dark', bounds: [[79.45, 5.85], [82.05, 9.9]], fitBoundsOptions: { padding: { top: 30, bottom: 50, left: 20, right: 60 } }, attributionControl: { compact: true } });
  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
- map.on('load', () => { styled = true; draw(); });
+ map.on('load', () => { styled = true; draw(); const at = document.querySelector('#map .maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show'); });
  map.on('error', () => { if (!styled && !fellBack) { fellBack = true; map.setStyle('https://tiles.openfreemap.org/styles/liberty'); } });
  map.on('moveend', layout);
  } catch (e) { map = null; $('map').innerHTML = '<p class="note" style="padding:20px">This device or browser cannot show the map (WebGL is off or not supported). The spot list below still works.</p>'; }
