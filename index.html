@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FishZone – fishing forecast Sri Lanka</title>
+<meta name="description" content="Live bite index, weather, waves and the best hours to fish at 30 spots in Sri Lanka.">
+<meta name="theme-color" content="#0a1520">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a1520;--surf:#111f2c;--surf2:#162838;--line:#1f3446;--ink:#e9f1f5;--mute:#8fa4b3;--mint:#45e3c2;--mint2:#2a9d8f;--onmint:#05261f;--navy:#0a1520;--sea:#123247}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:92px}
+h1,h2,h3,.disp{font-family:"Inter Tight",Inter,sans-serif;line-height:1.06;margin:0;letter-spacing:-.015em}
+h2{font-size:26px}h3{font-size:18px}
+.w{max-width:1100px;margin:0 auto;padding:0 16px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+a{color:var(--mint)}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:24px;padding:20px}
+.note{font-size:13px;color:var(--mute)}
+.btn{min-height:46px;padding:0 20px;border-radius:14px;border:0;background:var(--mint);color:var(--onmint);font-weight:700;display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:15.5px}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink);font-weight:600}
+.pill{font-size:12px;font-weight:700;letter-spacing:.04em;background:var(--surf2);color:#b9cbd6;border-radius:10px;padding:6px 10px;text-transform:uppercase;white-space:nowrap}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:#0a1520e6;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .w{display:flex;align-items:center;gap:14px;height:58px}
+.brand{display:flex;align-items:center;gap:9px;font-family:"Inter Tight";font-weight:800;font-size:20px}
+.clock{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap}
+.ctx .w{display:flex;gap:10px;flex-wrap:wrap;padding-top:14px}
+.ctx label{flex:1 1 200px;max-width:360px}
+.ctx span{display:block;font-size:12px;color:var(--mute);margin:0 0 4px 4px;font-weight:600}
+.ctx select{width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2345e3c2' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;padding:0 40px 0 14px;font-size:16px;font-weight:600;appearance:none;-webkit-appearance:none}
+.ctx select option,.ctx select optgroup{background:#111f2c;color:#e9f1f5}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0d1a26f2;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:center;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+.bnav .in{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%;max-width:720px}
+.bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:16px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
+.bnav a svg{width:24px;height:24px}
+.bnav a[aria-current=page]{color:var(--mint);background:#45e3c214}
+</style>
+<header class="top"><div class="w">
+ <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#45e3c2"/><path d="M6 18c3-3 6-3 9 0s6 3 9 0" stroke="#05261f" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M8 23c2.5-2 5-2 8 0s5.5 2 8 0" stroke="#05261f" stroke-width="2" fill="none" stroke-linecap="round" opacity=".55"/><circle cx="21" cy="10" r="3" fill="#05261f"/></svg>FishZone</div>
+ <div class="clock" id="clock"></div>
+</div></header>
+<div class="ctx"><div class="w">
+ <label><span>Fishing for</span><select id="mode"><option value="all">All fishing</option><option value="gt">GT &amp; trevally</option><option value="game">Offshore: tuna, sailfish, marlin</option><option value="lagoon">Lagoon: barramundi, snapper</option><option value="fresh">Freshwater: snakehead, tilapia, mahseer</option></select></label>
+ <label><span>Spot</span><select id="sel"></select></label>
+</div></div>
+<nav class="bnav" aria-label="Sections"><div class="in">
+ <a href="#home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H15v-6H9v6H3z"/></svg>Home</a>
+ <a href="#map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Map</a>
+ <a href="#forecast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-4 3 3 5-6"/></svg>Forecast</a>
+ <a href="#scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scanner</a>
+ <a href="#log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Log</a>
+ <a href="#community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>Community</a>
+</div></nav>
+
+<style>
+main{padding:16px 0 8px}
+.view{display:grid;gap:16px}
+.hero{position:relative;overflow:hidden;border-radius:26px;border:1px solid var(--line);min-height:330px;display:flex;align-items:flex-end;background:linear-gradient(90deg,#0a1520f2 0%,#0a1520b3 45%,#0a152026 100%),linear-gradient(0deg,#0a1520cc 0%,#0a152000 55%),url(bg.jpg) 85% 50%/cover no-repeat #0a1520}
+.hero .in{padding:26px 24px 28px;max-width:600px}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--mint);text-transform:uppercase}
+.hero h1{font-size:clamp(38px,9vw,60px);font-weight:800;margin:12px 0 14px;text-shadow:0 2px 18px #0007}
+.hero p{margin:0 0 22px;color:#d9e6ee;font-size:clamp(16px,3.6vw,19px);max-width:30em}
+@media(min-width:760px){.hero{min-height:400px}.hero .in{padding:40px}}
+.bite .row1{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;margin-top:18px}
+.ring{position:relative;width:148px;height:148px}
+.ring svg{width:148px;height:148px;transform:rotate(-90deg)}
+.ring .n{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b{font-family:"Inter Tight";font-size:54px;line-height:1;font-weight:800}
+.ring small{font-size:14px;color:var(--mute);margin-top:4px}
+.verdict{font-family:"Inter Tight";font-size:clamp(22px,5vw,28px);font-weight:700;color:var(--mint)}
+.vsub{color:var(--mute);margin-top:6px;font-size:15.5px}
+.h3{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;height:130px;margin-top:24px}
+.h3 div{border-radius:10px 10px 6px 6px;background:#2a6f78;min-height:10px}
+.h3 div.hi{background:var(--mint)}
+.h3x{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:8px;text-align:center;color:var(--mute);font-size:13px}
+.water{display:flex;gap:12px;align-items:center;background:var(--surf2);border-radius:16px;padding:12px 14px;margin-top:18px}
+.swatch{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid #ffffff40}
+.water b{display:block;font-weight:600}.water span{font-size:13px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stats div{background:var(--surf2);border-radius:14px;padding:10px 12px}
+.stats b{display:block;font-family:"Inter Tight";font-size:17px}
+.stats span{font-size:12px;color:var(--mute)}
+.spotline{font-size:14px;color:var(--mute);margin-top:4px}
+.fishl{font-size:14px;color:#cfdde6;margin-top:10px}
+.reps{background:var(--surf2);border-radius:14px;padding:10px 12px;font-size:13.5px;margin-top:10px}
+.reps b{display:block;font-weight:600;margin-bottom:4px}
+.reps a{color:var(--mint);text-underline-offset:2px}
+.reps div{margin:3px 0;color:#cfdde6}
+.tag{font-size:12px;font-weight:700;background:var(--mint);color:var(--onmint);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.mini{display:grid;gap:10px;margin-top:14px}
+.mini .it{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center}
+.mini .ph{width:52px;height:52px;border-radius:12px;background:var(--surf2) center/cover;border:1px solid var(--line)}
+.mini b{font-weight:600}.mini span{display:block;font-size:13px;color:var(--mute)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+@media(max-width:400px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+main{padding:16px 0 8px}
+.view{display:grid;gap:16px}
+.hero{position:relative;overflow:hidden;border-radius:26px;border:1px solid var(--line);min-height:330px;display:flex;align-items:flex-end;background:linear-gradient(90deg,#0a1520f2 0%,#0a1520b3 45%,#0a152026 100%),linear-gradient(0deg,#0a1520cc 0%,#0a152000 55%),url(bg.jpg) 85% 50%/cover no-repeat #0a1520}
+.hero .in{padding:26px 24px 28px;max-width:600px}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--mint);text-transform:uppercase}
+.hero h1{font-size:clamp(38px,9vw,60px);font-weight:800;margin:12px 0 14px;text-shadow:0 2px 18px #0007}
+.hero p{margin:0 0 22px;color:#d9e6ee;font-size:clamp(16px,3.6vw,19px);max-width:30em}
+@media(min-width:760px){.hero{min-height:400px}.hero .in{padding:40px}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+@media(max-width:400px){.two{grid-template-columns:minmax(0,1fr)}}
+.pill.live{background:#45e3c21f;color:var(--mint)}
+.pill.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:6px;vertical-align:1px}
+.bite .row1{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;margin-top:18px}
+.ring{position:relative;width:148px;height:148px}
+.ring svg{width:148px;height:148px;transform:rotate(-90deg)}
+.ring .n{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b{font-family:"Inter Tight";font-size:54px;line-height:1;font-weight:800}
+.ring small{font-size:14px;color:var(--mute);margin-top:4px}
+.verdict{font-family:"Inter Tight";font-size:clamp(22px,5vw,28px);font-weight:700;color:var(--mint)}
+.vsub{color:var(--mute);margin-top:6px;font-size:15.5px}
+.h3{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;height:130px;margin-top:24px}
+.h3 div{border-radius:10px 10px 6px 6px;background:#2a6f78;min-height:10px}
+.h3 div.hi{background:var(--mint)}
+.h3x{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:8px;text-align:center;color:var(--mute);font-size:13px}
+.wxtop{display:flex;align-items:center;gap:16px;margin-top:16px}
+.wxtop svg{width:64px;height:64px;flex:none}
+.wxt{font-family:"Inter Tight";font-size:52px;font-weight:800;line-height:1}
+.wxc{color:var(--mute);margin-top:4px}
+.wxg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.wxg div{background:var(--surf2);border-radius:14px;padding:10px 12px}
+.wxg b{display:block;font-family:"Inter Tight";font-size:18px}
+.wxg span{font-size:12px;color:var(--mute)}
+.water{display:flex;gap:12px;align-items:center;background:var(--surf2);border-radius:16px;padding:12px 14px;margin-top:14px}
+.swatch{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid #ffffff40}
+.water b{display:block;font-weight:600}.water span{font-size:13px;color:var(--mute)}
+.spotline{font-size:14px;color:var(--mute);margin-top:4px}
+.fishl{font-size:14px;color:#cfdde6;margin-top:10px}
+.reps{background:var(--surf2);border-radius:14px;padding:10px 12px;font-size:13.5px;margin-top:12px}
+.reps b{display:block;font-weight:600;margin-bottom:4px}
+.reps div{margin:3px 0;color:#cfdde6}
+.tag{font-size:12px;font-weight:700;background:var(--mint);color:var(--onmint);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stats div{background:var(--surf2);border-radius:14px;padding:10px 12px}
+.stats b{display:block;font-family:"Inter Tight";font-size:17px}
+.stats span{font-size:12px;color:var(--mute)}
+.fac{display:grid;gap:13px;margin-top:16px}
+.fac .row{display:grid;grid-template-columns:86px minmax(0,1fr) 34px;gap:2px 12px;align-items:center}
+.fac .n{font-weight:600;font-size:14px}
+.bar{height:9px;background:var(--surf2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.fac .v{font-size:13px;color:var(--mute);text-align:end}
+.fac .t{grid-column:2/4;font-size:13px;color:var(--mute);margin-top:-2px}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:120px;margin-top:16px}
+.hours div{border-radius:5px 5px 2px 2px}
+.hours div.now{outline:2px solid var(--ink);outline-offset:1px}
+.hx{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;font-size:12px;color:var(--mute);margin-top:6px}
+.baitg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+.baitg div{background:var(--surf2);border-radius:14px;padding:12px 14px}
+.baitg b{display:block;font-size:12px;color:var(--mint);font-weight:700;margin-bottom:3px}
+.baitg p{margin:0;font-size:14.5px}
+.scroll{overflow-x:auto}
+table.fc{border-collapse:collapse;width:100%;min-width:520px;margin-top:12px;font-size:14px}
+table.fc th{font-size:12px;color:var(--mute);font-weight:600;text-align:start;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.fc td{padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-radius:8px;padding:2px 6px;font-weight:800}
+#map{height:min(70vh,620px);border-radius:20px;overflow:hidden;margin-top:12px;background:#0d2231}
+.mk{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 13px Inter,sans-serif;border:2px solid #0b1a26;box-shadow:0 2px 8px #0008;cursor:pointer}
+.mk.on{width:42px;height:42px;border:3px solid #fff;font-size:15px}
+.maplibregl-popup-content{background:var(--surf);color:var(--ink);border-radius:14px;padding:12px 14px;font:14px Inter,sans-serif;box-shadow:0 6px 24px #0009}
+.maplibregl-popup-tip{border-top-color:var(--surf)!important;border-bottom-color:var(--surf)!important}
+.maplibregl-popup-close-button{color:var(--mute);font-size:18px;padding:0 6px}
+.pop b{font-family:"Inter Tight";font-size:16px}.pop span{display:block;color:var(--mute);font-size:12.5px;margin:2px 0 8px}
+.pop button{min-height:38px;border:0;border-radius:10px;background:var(--mint);color:var(--onmint);font-weight:700;padding:0 12px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#c2d3dd;margin-top:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.rank{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px}
+.rank button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 84px 34px;gap:12px;align-items:center;min-height:54px;background:var(--surf2);border:1px solid transparent;border-radius:14px;padding:8px 12px;text-align:start}
+.rank button[aria-current=true]{border-color:var(--mint)}
+.rank span{display:block;font-size:12.5px;color:var(--mute);line-height:1.25}
+.rank em{font-style:normal;font-family:"Inter Tight";font-weight:800;font-size:18px;text-align:end}
+.soon{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.soon .ico{width:74px;height:74px;border-radius:22px;background:#45e3c21f;display:grid;place-items:center;color:var(--mint)}
+.soon ul{margin:12px 0 0;padding-left:18px;color:#cfdde6}
+.foot{font-size:12.5px;color:var(--mute);text-align:center;padding:8px 0 16px}
+.err{background:#5a2a1a;border:1px solid #8a4a2a;color:#ffd9c7;border-radius:14px;padding:10px 14px;font-size:14px}
+</style>
+<main class="w">
+<div class="err" id="err" hidden></div>
+<section id="v-home" class="view">
+ <div class="hero"><div class="in">
+  <div class="eyebrow">Fishing forecast · <span id="eyeSpot"></span></div>
+  <h1>Find your next big catch.</h1>
+  <p>Explore new waters and plan your next fishing trip with FishZone.</p>
+  <a class="btn" href="#map"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Explore the fishing map</a>
+ </div></div>
+ <div class="two">
+  <div class="card bite">
+   <div class="chead"><h2>Bite index</h2><span class="pill" id="srcPill">Loading…</span></div>
+   <div class="row1">
+    <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="#1f3446" stroke-width="11"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="var(--mint)" stroke-width="11" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/></svg><div class="n"><b id="num">–</b><small>of 100</small></div></div>
+    <div><div class="verdict" id="lbl"></div><div class="vsub" id="vsub"></div></div>
+   </div>
+   <div class="h3" id="h3" role="img" aria-label="Bite index every three hours today"></div>
+   <div class="h3x"><span>3:00</span><span>6:00</span><span>9:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span></div>
+  </div>
+  <div class="card">
+   <div class="chead"><h2>Weather now</h2><span class="note" id="wxUpd"></span></div>
+   <div class="wxtop"><span id="wxIco"></span><div><div class="wxt" id="wxT">–</div><div class="wxc" id="wxC"></div></div></div>
+   <div class="wxg" id="wxG"></div>
+  </div>
+ </div>
+ <div class="card">
+  <div class="chead"><div><h2 id="sName"></h2><div class="spotline" id="sReg"></div></div><span class="tag" id="pot" hidden>Potential spot</span></div>
+  <div class="fishl" id="fish"></div>
+  <div class="water"><div class="swatch" id="sw"></div><div><b id="clar"></b><span id="clarT"></span></div></div>
+  <div class="stats" id="stats"></div>
+  <div class="reps" id="reps" hidden></div>
+ </div>
+</section>
+
+<section id="v-forecast" class="view" hidden>
+ <div class="card">
+  <div class="chead"><h2 id="hTitle">Today</h2><span class="note" id="hBest"></span></div>
+  <div class="hours" id="hours" role="img" aria-label="Bite index for each hour today"></div>
+  <div class="hx" id="hx"></div>
+ </div>
+ <div class="card">
+  <div class="chead"><h3>Next 24 hours</h3><span class="note">Every 3 hours</span></div>
+  <div class="scroll"><table class="fc"><thead><tr><th>Time</th><th>Bite</th><th>Weather</th><th>Temp</th><th>Wind (gusts)</th><th>Rain chance</th><th>Waves</th></tr></thead><tbody id="fc"></tbody></table></div>
+ </div>
+ <div class="two">
+  <div class="card"><div class="chead"><h3>What drives the score now</h3><span class="note">Weighted for <span id="mName"></span></span></div><div class="fac" id="fac"></div></div>
+  <div class="card"><div class="chead"><h3>Smart Bait</h3><span class="note" id="baitFor"></span></div><div class="baitg" id="bait"></div></div>
+ </div>
+</section>
+
+<section id="v-map" class="view" hidden>
+ <div class="card">
+  <div class="chead"><h2>Fishing map</h2><span class="note">Tap a marker</span></div>
+  <div id="map" role="region" aria-label="Map of fishing spots in Sri Lanka"></div>
+  <div class="legend"><span><i style="background:#45e3c2"></i>Great 75+</span><span><i style="background:#2a9d8f"></i>Good 60+</span><span><i style="background:#4b7f8c"></i>Fair 45+</span><span><i style="background:#3b4f5e"></i>Poor</span></div>
+ </div>
+ <div class="card"><div class="chead"><h3>All spots right now</h3><span class="note" id="rCount"></span></div><ol class="rank" id="rank"></ol></div>
+</section>
+
+<section id="v-scanner" class="view" hidden>
+ <div class="card soon"><div class="ico"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+  <div><h2>Fish Scanner</h2><p class="note" style="margin:6px 0 0;font-size:14.5px">Coming in phase 3, together with sign-in.</p><ul><li>Photograph your catch; AI suggests the species</li><li>Save it with weight, length, method and spot</li><li>Photos without GPS data, so your spots stay secret</li></ul></div></div>
+</section>
+<section id="v-log" class="view" hidden>
+ <div class="card soon"><div class="ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></div>
+  <div><h2>My fishing log</h2><p class="note" style="margin:6px 0 0;font-size:14.5px">Coming in phase 3.</p><ul><li>Catch diary with personal bests</li><li>Your best spots and hours</li><li>Private GPS pins only you can see</li></ul></div></div>
+</section>
+<section id="v-community" class="view" hidden>
+ <div class="card soon"><div class="ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg></div>
+  <div><h2>Community</h2><p class="note" style="margin:6px 0 0;font-size:14.5px">Coming in phase 3.</p><ul><li>Catch feed with photos</li><li>Records by species and top anglers</li><li>Monthly GT challenge</li></ul></div></div>
+</section>
+<p class="foot">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Map © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Tide times are estimates.</p>
+</main>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
+<script src="spots.js" defer></script>
+<script src="app.js" defer></script>
+</body></html>
