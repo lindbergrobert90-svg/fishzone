@@ -107,6 +107,14 @@ const VERD = { Great: 'Excellent conditions', Good: 'Good conditions', Fair: 'Fa
 const inkOn = v => v >= 60 ? '#05261f' : '#fff';
 const keyAt = (day, h) => day + 'T' + String(h).padStart(2, '0') + ':00';
 function scoreNow(s, ctx){ return score(s, ctx.h, ctx, condAt(s, ctx.hourKey)); }
+function nextWindow(s, ctx){
+ const base = Date.now() + TZ * 36e5, L = [];
+ for (let k = 0; k < 24; k++) { const t = new Date(base + k * 36e5), hh = t.getUTCHours(); L.push({ hh, day: t.toISOString().slice(0, 10), v: score(s, k == 0 ? ctx.h : hh + .5, ctx, condAt(s, t.toISOString().slice(0, 13) + ':00')).tot }); }
+ let bi = 0; L.forEach((x, i) => { if (x.v > L[bi].v) bi = i; }); let a = bi, b = bi; const mx = L[bi].v;
+ while (a > 0 && L[a - 1].v >= mx - 4) a--; while (b < 23 && L[b + 1].v >= mx - 4) b++;
+ const tom = L[a].day != ctx.day, from = a == 0 ? 'Now' : String(L[a].hh).padStart(2, '0') + ':00', to = String((L[b].hh + 1) % 24).padStart(2, '0') + ':00';
+ return { now: a == 0, txt: from + '–' + to + (tom ? ' tomorrow' : ''), short: (a == 0 ? 'now' : String(L[a].hh).padStart(2, '0')) + '–' + String((L[b].hh + 1) % 24).padStart(2, '0') + (tom ? ' tomorrow' : ''), v: mx };
+}
 function dayScores(s, ctx){ return [...Array(24)].map((_, i) => score(s, i + .5, ctx, condAt(s, keyAt(ctx.day, i))).tot); }
 
 // ---------- smart bait ----------
@@ -139,7 +147,8 @@ function draw(){
  $('num').textContent = r.tot; $('lbl').textContent = VERD[tl]; $('lbl').style.color = r.tot >= 60 ? '#45e3c2' : '#c2d3dd';
  $('arc').setAttribute('stroke-dasharray', r.tot + ' 100'); $('arc').setAttribute('stroke', tier(r.tot)[1]);
  const hs = dayScores(s, ctx), mx = Math.max(...hs), bi = hs.indexOf(mx); let a = bi, b = bi; while (a > 0 && hs[a - 1] >= mx - 4) a--; while (b < 23 && hs[b + 1] >= mx - 4) b++;
- $('vsub').textContent = 'Assessment for ' + s.n + ', Sri Lanka. Best time today: ' + fmt(a).slice(0, 2) + '–' + fmt(b + 1).slice(0, 2) + '.';
+ const nw = nextWindow(s, ctx);
+ $('vsub').textContent = 'Assessment for ' + s.n + ', Sri Lanka. ' + (nw.now ? 'Good time is now, until ' + nw.txt.split('–')[1] + '.' : 'Next best: ' + nw.short + ' (score ' + nw.v + ').');
  const h3 = [3, 6, 9, 12, 15, 18, 21].map(i => hs[i]), m3 = Math.max(...h3), n3 = Math.min(...h3);
  $('h3').innerHTML = h3.map(v => `<div class="${v >= m3 - 3 ? 'hi' : ''}" title="${v}" style="height:${25 + 75 * (v - n3) / Math.max(1, m3 - n3)}%"></div>`).join('');
  // weather now
@@ -153,11 +162,11 @@ function draw(){
  $('sw').style.background = r.cl.col; $('clar').textContent = r.cl.l + ' (estimate)';
  $('clarT').textContent = st.mode == 'gt' && r.cl.s < 1 ? 'GT bite best in clear water: try the drop-off' : r.cl.s == 1 ? 'Good for lures and sight fishing' : r.cl.s > .5 ? 'Bright lures or bait work best' : 'Bait with scent; fish the clearer edges';
  const hi = s.k != 'lake' ? [r.td.hi, r.td.hi + 12.42].filter(x => x < 24).map(fmt)[0] : null;
- $('stats').innerHTML = [[fmt(a) + '–' + fmt(b + 1), 'Best window'], [fmt(r.sn.rise) + ' / ' + fmt(r.sn.set), 'Sunrise / sunset'], hi ? [hi, 'High tide (est.)'] : [ctx.mo.nm, 'Moon']].map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+ $('stats').innerHTML = [[nw.txt, 'Next best window'], [fmt(r.sn.rise) + ' / ' + fmt(r.sn.set), 'Sunrise / sunset'], hi ? [hi, 'High tide (est.)'] : [ctx.mo.nm, 'Moon']].map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
  $('reps').hidden = !s.rep; $('reps').innerHTML = s.rep ? '<b>Reported catches</b>' + s.rep.map(x => `<div>${esc(x[0])} · <a href="${esc(x[2])}" target="_blank" rel="noopener">${esc(x[1])}</a></div>`).join('') : '';
  // forecast tab
  const nh = Math.floor(ctx.h);
- $('hTitle').textContent = 'Today at ' + s.n; $('hBest').textContent = 'Peak ' + fmt(a) + '–' + fmt(b + 1) + ' · score ' + mx;
+ $('hTitle').textContent = 'Today at ' + s.n; $('hBest').textContent = 'Next best ' + nw.txt + ' · score ' + nw.v;
  $('hours').innerHTML = hs.map((v, i) => `<div class="${i == nh ? 'now' : ''}" title="${fmt(i)} · ${v}" style="height:${Math.max(6, v)}%;background:${tier(v)[1]}"></div>`).join('');
  $('hx').innerHTML = hs.map((_, i) => `<span>${i % 6 == 0 ? String(i).padStart(2, '0') : ''}</span>`).join('');
  const rows = []; for (let k = 0; k < 8; k++) { const t = new Date(Date.now() + TZ * 36e5 + k * 3 * 36e5), key = t.toISOString().slice(0, 13) + ':00', hh = t.getUTCHours(), cc = condAt(s, key), sc = score(s, hh + .5, ctx, cc).tot, [wt] = WMO(cc.code);
@@ -179,23 +188,40 @@ function initMap(){
  if (map) return;
  if (!window.maplibregl) { $('map').innerHTML = '<p class="note" style="padding:20px">The map library could not load. Check your connection and reload.</p>'; return; }
  try {
- map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', bounds: [[79.45, 5.85], [82.05, 9.9]], fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true } });
+ let styled = false, fellBack = false;
+ map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/dark', bounds: [[79.45, 5.85], [82.05, 9.9]], fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true } });
  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
- map.on('load', () => draw());
+ map.on('load', () => { styled = true; draw(); });
+ map.on('error', () => { if (!styled && !fellBack) { fellBack = true; map.setStyle('https://tiles.openfreemap.org/styles/liberty'); } });
+ map.on('moveend', layout);
  } catch (e) { map = null; $('map').innerHTML = '<p class="note" style="padding:20px">This device or browser cannot show the map (WebGL is off or not supported). The spot list below still works.</p>'; }
 }
-function drawMarkers(rk, s){
- if (!map) return;
- const seen = {};
- for (const { x, v } of rk) {
-  seen[x.id] = 1; let mk = markers[x.id];
-  if (!mk) { const el = document.createElement('button'); el.className = 'mk'; el.type = 'button'; el.setAttribute('aria-label', x.n);
-   el.addEventListener('click', e => { e.stopPropagation(); openPop(x.id); });
-   mk = markers[x.id] = new maplibregl.Marker({ element: el }).setLngLat([x.lon, x.lat]).addTo(map); }
-  const el = mk.getElement(); el.textContent = v; el.style.background = tier(v)[1]; el.style.color = inkOn(v); el.classList.toggle('on', x.id == s.id); el.dataset.v = v;
+let lastRK = [], lastSel = null, groups = [];
+function mkEl(cls){ const el = document.createElement('button'); el.type = 'button'; el.className = cls; return el; }
+function drawMarkers(rk, s){ lastRK = rk; lastSel = s; layout(); }
+// Spots closer than ~44 px on screen are grouped into one marker; tap it to zoom in.
+function layout(){
+ if (!map || !lastRK.length) return;
+ const pts = lastRK.map(o => ({ o, p: map.project([o.x.lon, o.x.lat]) })), used = new Set(), next = [];
+ for (const a of pts) { if (used.has(a.o.x.id)) continue; const g = [a]; used.add(a.o.x.id);
+  for (const b of pts) if (!used.has(b.o.x.id) && Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y) < 44) { g.push(b); used.add(b.o.x.id); }
+  next.push(g.map(q => q.o)); }
+ const want = new Set(next.filter(g => g.length == 1).map(g => g[0].x.id));
+ for (const id in markers) if (!want.has(id)) { markers[id].remove(); delete markers[id]; }
+ for (const m of groups) m.remove(); groups = [];
+ for (const g of next) {
+  if (g.length == 1) { const { x, v } = g[0]; let mk = markers[x.id];
+   if (!mk) { const el = mkEl('mk'); el.setAttribute('aria-label', x.n); el.addEventListener('click', e => { e.stopPropagation(); openPop(x.id); }); mk = markers[x.id] = new maplibregl.Marker({ element: el }).setLngLat([x.lon, x.lat]).addTo(map); }
+   const el = mk.getElement(); el.textContent = v; el.style.background = tier(v)[1]; el.style.color = inkOn(v); el.classList.toggle('on', lastSel && x.id == lastSel.id); el.dataset.v = v;
+  } else {
+   const best = g[0], lat = g.reduce((t, o) => t + o.x.lat, 0) / g.length, lon = g.reduce((t, o) => t + o.x.lon, 0) / g.length;
+   const el = mkEl('mk grp'); el.innerHTML = '<b>' + best.v + '</b><i>' + g.length + '</i>'; el.style.background = tier(best.v)[1]; el.style.color = inkOn(best.v);
+   el.setAttribute('aria-label', g.length + ' spots, best ' + best.x.n + ' ' + best.v);
+   el.addEventListener('click', e => { e.stopPropagation(); const bb = new maplibregl.LngLatBounds(); g.forEach(o => bb.extend([o.x.lon, o.x.lat])); map.fitBounds(bb, { padding: 70, maxZoom: 13 }); });
+   groups.push(new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map));
+  }
  }
- for (const id in markers) if (!seen[id]) { markers[id].remove(); delete markers[id]; }
 }
 function openPop(id){ const x = byId(id), v = markers[id] ? markers[id].getElement().dataset.v : '';
  const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${esc(x.n)}</b><span>${esc(x.r)} · bite index ${esc(v)}</span>`; const bt = document.createElement('button'); bt.textContent = 'Open forecast'; bt.addEventListener('click', () => goSpot(id, 'home')); box.appendChild(bt);
