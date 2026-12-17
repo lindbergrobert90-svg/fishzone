@@ -312,7 +312,7 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
   <div class="acct" data-acct></div>
  </div>
  <form class="card" id="cf" hidden>
-  <div class="photo"><img id="cPrev" alt="" hidden><div style="flex:1"><label class="btn" for="cPh" style="cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take or choose photo</label><input id="cPh" type="file" accept="image/*" hidden>
+  <div class="photo"><img id="cPrev" alt="" hidden><div style="flex:1"><label class="btn" for="cCam" style="cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</label><input id="cCam" type="file" accept="image/*" capture="environment" hidden> <label class="btn ghost" for="cPh" style="cursor:pointer">Gallery</label><input id="cPh" type="file" accept="image/*" hidden>
    <div class="note" id="cPhN" style="margin-top:8px">Optional. Resized and stripped of location before upload.</div>
    <button class="btn ghost" type="button" id="cAI" hidden style="margin-top:8px">Identify species with AI</button><div id="cAIo" class="note" role="status" style="margin-top:6px;color:var(--ink)"></div></div></div>
   <div class="form">
@@ -355,5 +355,5 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
 <script src="config.js?v=7" defer></script>
 <script src="spots.js?v=6" defer></script>
-<script src="app.js?v=8" defer></script>
+<script src="app.js?v=9" defer></script>
 </body></html>

@@ -326,8 +326,9 @@ function renderAll(){
 }
 // catch form
 async function shrink(file){ try { const bm = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(bm.width, bm.height)); const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); return await new Promise(r => cv.toBlob(r, 'image/jpeg', .82)); } catch (e) { return null; } }
-$('cPh').addEventListener('change', async e => { const f = e.target.files[0]; photoBlob = null; $('cPrev').hidden = true; $('cAI').hidden = true; $('cAIo').textContent = ''; if (!f) return; $('cPhN').textContent = 'Preparing photo…'; photoBlob = await shrink(f);
- if (photoBlob) { $('cPrev').src = URL.createObjectURL(photoBlob); $('cPrev').hidden = false; $('cPhN').textContent = 'Ready · ' + Math.round(photoBlob.size / 1024) + ' KB, location removed'; $('cAI').hidden = false; } else $('cPhN').textContent = 'That photo could not be read. Try a JPEG.'; });
+const onPhoto = async e => { const f = e.target.files[0]; photoBlob = null; $('cPrev').hidden = true; $('cAI').hidden = true; $('cAIo').textContent = ''; if (!f) return; $('cPhN').textContent = 'Preparing photo…'; photoBlob = await shrink(f);
+ if (photoBlob) { $('cPrev').src = URL.createObjectURL(photoBlob); $('cPrev').hidden = false; $('cPhN').textContent = 'Ready · ' + Math.round(photoBlob.size / 1024) + ' KB, location removed'; $('cAI').hidden = false; } else $('cPhN').textContent = 'That photo could not be read. Try a JPEG.'; e.target.value = ''; };
+$('cPh').addEventListener('change', onPhoto); $('cCam').addEventListener('change', onPhoto);
 $('cAI').addEventListener('click', async () => { if (!sb || !photoBlob) return; const b = $('cAI'); b.disabled = true; $('cAIo').textContent = 'Looking at the photo…';
  try { const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(photoBlob); });
   const { data, error } = await sb.functions.invoke('identify-fish', { body: { image: b64, mediaType: 'image/jpeg' } });
