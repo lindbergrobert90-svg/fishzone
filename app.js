@@ -242,5 +242,5 @@ draw(); route(); ensureWX();
 setInterval(() => { ensureWX(); draw(); }, 5 * 60e3);
 addEventListener('online', () => ensureWX());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensureWX(); draw(); } });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); }
 })();
