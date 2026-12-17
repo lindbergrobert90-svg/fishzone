@@ -141,7 +141,7 @@ function draw(){
  const V = vis(); if (!V.some(x => x.id == st.spot)) st.spot = V.map(x => ({ x, v: scoreNow(x, ctx).tot })).sort((a, b) => b.v - a.v)[0].x.id;
  const s = byId(st.spot), c = condAt(s, ctx.hourKey), r = score(s, ctx.h, ctx, c), [tl] = tier(r.tot);
  $('clock').textContent = fmt(ctx.h) + ' · ' + ctx.d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
- $('mode').value = st.mode; fillSel(); $('sel').value = s.id; $('eyeSpot').textContent = s.n;
+ $('mode').value = st.mode; fillSel(); $('sel').value = s.id; $('eyeSpot').textContent = s.n; if ($('cSpot') && !$('cf').contains(document.activeElement)) $('cSpot').value = s.id;
  const live = c.live; $('srcPill').className = 'pill' + (live ? ' live' : ''); $('srcPill').textContent = loading ? 'Updating…' : live ? 'Live' : 'Sample data';
  $('err').hidden = !wxErr || !!WX; $('err').textContent = 'Live weather could not be loaded (' + (wxErr ? wxErr.message : '') + '), so sample values are shown. It retries automatically.';
  $('num').textContent = r.tot; $('lbl').textContent = VERD[tl]; $('lbl').style.color = r.tot >= 60 ? '#45e3c2' : '#c2d3dd';
@@ -192,9 +192,10 @@ function initMap(){
  map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/dark', bounds: [[79.45, 5.85], [82.05, 9.9]], fitBoundsOptions: { padding: { top: 30, bottom: 50, left: 20, right: 60 } }, attributionControl: { compact: true } });
  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
- map.on('load', () => { styled = true; draw(); const at = document.querySelector('#map .maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show'); });
+ map.on('load', () => { styled = true; draw(); drawPins(); const at = document.querySelector('#map .maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show'); });
  map.on('error', () => { if (!styled && !fellBack) { fellBack = true; map.setStyle('https://tiles.openfreemap.org/styles/liberty'); } });
  map.on('moveend', layout);
+ map.on('click', e => onMapClick(e));
  } catch (e) { map = null; $('map').innerHTML = '<p class="note" style="padding:20px">This device or browser cannot show the map (WebGL is off or not supported). The spot list below still works.</p>'; }
 }
 let lastRK = [], lastSel = null, groups = [];
@@ -234,11 +235,143 @@ function goSpot(id, view){ st.spot = id; save(); draw(); if (location.hash != '#
 addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
 $('sel').addEventListener('change', e => { st.spot = e.target.value; save(); draw(); if (map && byId(st.spot)) map.easeTo({ center: [byId(st.spot).lon, byId(st.spot).lat], zoom: Math.max(map.getZoom(), 8) }); });
 $('mode').addEventListener('change', e => { st.mode = e.target.value; save(); draw(); });
+$('sel').addEventListener('change', () => { if (typeof renderAll == 'function') { $('cSpot').value = st.spot; renderAll(); } });
 $('rank').addEventListener('click', e => { const b = e.target.closest('button'); if (b) goSpot(b.dataset.id, 'home'); });
+
+// ---------- phase 3: sign-in, catches, log, community, private pins (Supabase) ----------
+const SPECIES = ['Giant trevally (GT)','Bluefin trevally','Other trevally','Barramundi (koral)','Yellowfin tuna','Skipjack tuna','Dogtooth tuna','Sailfish','Marlin','Mahi-mahi','Wahoo','Spanish mackerel','Barracuda','Queenfish','Amberjack','Snapper','Grouper','Mullet','Snakehead','Giant snakehead','Tilapia','Mahseer','Catfish','Rainbow trout','Threadfin','Mangrove jack','Other'];
+const CFG = window.FZ_CONFIG || {};
+let sb = null, user = null, profile = null, catches = [], names = {}, pins = [], pinMarkers = [], pinMode = false, pinDraft = null, photoBlob = null, cLoaded = false, fil = 'all';
+const REDIRECT = location.origin + location.pathname;
+const ago = t => { const m = Math.round((Date.now() - new Date(t).getTime()) / 6e4); return m < 60 ? Math.max(1, m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+const photoUrl = p => p && sb ? sb.storage.from('catch-photos').getPublicUrl(p).data.publicUrl : '';
+const nm = id => names[id] || 'Angler';
+const spotName = c => c.hide_spot ? 'Sri Lanka' : ((byId(c.spot) || { n: 'Unknown spot' }).n);
+
+async function initSB(){
+ $('cSp').innerHTML = SPECIES.map(x => `<option>${esc(x)}</option>`).join('');
+ $('cSpot').innerHTML = SPOTS.map(x => `<option value="${x.id}">${esc(x.n)}</option>`).join('');
+ if (!window.supabase || !CFG.supabaseUrl || !CFG.supabaseAnonKey) { renderAcct(); cLoaded = null; renderAll(); return; }
+ sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
+ sb.auth.onAuthStateChange((ev, session) => { const was = user && user.id; user = session ? session.user : null; if ((user && user.id) !== was) { loadMine(); renderAcct(); renderAll(); }
+  if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + (location.hash || '#scanner')); });
+ const { data } = await sb.auth.getSession(); user = data.session ? data.session.user : null;
+ renderAcct(); loadFeed(); loadMine();
+}
+function renderAcct(){
+ let h;
+ if (!sb) h = '<p class="note" style="margin:0">Sign-in is being set up. Catch logging opens as soon as the database is connected.</p>';
+ else if (!user) h = `<b style="display:block;margin-bottom:10px">Sign in to log catches</b><div class="row"><button class="btn gbtn" type="button" data-g>Continue with Google</button></div><div class="row" style="margin-top:10px"><input type="email" data-em placeholder="Your email" autocomplete="email" aria-label="Email"><button class="btn ghost" type="button" data-ml>Email me a link</button></div><p class="note" data-am style="margin:8px 0 0"></p>`;
+ else h = `<div class="row" style="justify-content:space-between"><span>Signed in as <b>${esc(profile ? profile.display_name : (user.email || 'angler'))}</b></span><span><button class="btn ghost" type="button" data-rn style="min-height:38px">Change name</button> <button class="btn ghost" type="button" data-so style="min-height:38px">Sign out</button></span></div>`;
+ document.querySelectorAll('[data-acct]').forEach(el => { el.innerHTML = h; });
+ $('cf').hidden = !user; $('pinbar').hidden = !user;
+}
+document.addEventListener('click', async e => {
+ const t = e.target.closest('button'); if (!t || !sb) return;
+ const box = t.closest('[data-acct]'), msg = box && box.querySelector('[data-am]');
+ if (t.hasAttribute('data-g')) { const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: REDIRECT } }); if (error && msg) msg.textContent = 'Google sign-in is not set up yet. Use email for now.'; }
+ if (t.hasAttribute('data-ml')) { const em = box.querySelector('[data-em]').value.trim(); if (!/^\S+@\S+\.\S+$/.test(em)) { msg.textContent = 'Type a valid email address.'; return; } t.disabled = true; msg.textContent = 'Sending…';
+  const { error } = await sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: REDIRECT } }); t.disabled = false;
+  msg.textContent = error ? 'Could not send: ' + error.message : 'Check your inbox and tap the link. Open it in the same browser as this app.'; }
+ if (t.hasAttribute('data-so')) { await sb.auth.signOut(); }
+ if (t.hasAttribute('data-rn')) { const row = t.closest('.row'); row.innerHTML = `<input data-nn maxlength="40" value="${esc(profile ? profile.display_name : '')}" aria-label="Display name"><button class="btn" type="button" data-ns>Save name</button>`; }
+ if (t.hasAttribute('data-ns')) { const v = box.querySelector('[data-nn]').value.trim().slice(0, 40); if (!v) return; const { error } = await sb.from('profiles').upsert({ id: user.id, display_name: v }); if (!error) { profile = { id: user.id, display_name: v }; names[user.id] = v; } renderAcct(); renderAll(); }
+});
+async function loadFeed(){
+ if (!sb) return;
+ const { data, error } = await sb.from('catches').select('*').order('caught_at', { ascending: false }).limit(300);
+ if (error) { cLoaded = false; $('feed').innerHTML = '<p class="note">Could not load catches: ' + esc(error.message) + '</p>'; return; }
+ catches = data || []; cLoaded = true;
+ const ids = [...new Set(catches.map(c => c.user_id).concat(user ? [user.id] : []))];
+ if (ids.length) { const { data: ps } = await sb.from('profiles').select('id,display_name').in('id', ids); (ps || []).forEach(p => { names[p.id] = p.display_name; if (user && p.id == user.id) profile = p; }); }
+ renderAcct(); renderAll();
+}
+async function loadMine(){
+ pins = [];
+ if (sb && user) { const { data } = await sb.from('pins').select('*').order('created_at', { ascending: false }); pins = data || [];
+  if (!profile) { const { data: p } = await sb.from('profiles').select('id,display_name').eq('id', user.id).maybeSingle(); if (p) { profile = p; names[p.id] = p.display_name; renderAcct(); } } }
+ drawPins(); renderAll();
+}
+const card = (c, own) => `<article class="card cc">${c.photo_path ? `<div class="img" style="background-image:url('${esc(photoUrl(c.photo_path))}')"></div>` : ''}<div class="b"><h3>${esc(c.species)}${c.kg ? ' · ' + esc(+c.kg) + ' kg' : ''}${c.cm ? ' · ' + esc(c.cm) + ' cm' : ''}</h3><div class="meta">${esc(spotName(c))}${c.method ? ' · ' + esc(c.method) : ''}${c.water ? ' · ' + esc(c.water.toLowerCase()) + ' water' : ''}</div>${c.note ? `<div class="nt">${esc(c.note)}</div>` : ''}<div class="ft"><span>${esc(nm(c.user_id))} · ${ago(c.caught_at)}</span><span>${own ? `<button class="lnk" data-del="${esc(c.id)}">Delete</button>` : user ? `<button class="lnk" data-rep="${esc(c.id)}">Report</button>` : ''}</span></div></div></article>`;
+function renderAll(){
+ // feed
+ const fe = $('feed');
+ if (cLoaded === null) fe.innerHTML = '<div class="card"><p class="note" style="margin:0">The community feed opens when the database is connected.</p></div>';
+ else if (cLoaded) { const L = catches.filter(c => fil == 'all' || (c.spot == st.spot && !c.hide_spot)); fe.innerHTML = L.length ? L.map(c => card(c, user && c.user_id == user.id)).join('') : '<div class="card"><p class="note" style="margin:0">' + (fil == 'spot' ? 'No catches at ' + esc(byId(st.spot).n) + ' yet.' : 'No catches yet. Log the first one.') + '</p></div>'; }
+ // leaderboards
+ const rec = {}; for (const c of catches) if (c.kg && (!rec[c.species] || +c.kg > +rec[c.species].kg)) rec[c.species] = c;
+ const R = Object.values(rec).sort((a, b) => b.kg - a.kg).slice(0, 6);
+ const cnt = {}; for (const c of catches) cnt[c.user_id] = (cnt[c.user_id] || 0) + 1; const A = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5);
+ const mk = new Date(Date.now() + TZ * 36e5).toISOString().slice(0, 7), mName = new Date(Date.now() + TZ * 36e5).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+ const G = catches.filter(c => c.kg && new Date(new Date(c.caught_at).getTime() + TZ * 36e5).toISOString().slice(0, 7) == mk && /trevally/i.test(c.species)).sort((a, b) => b.kg - a.kg).slice(0, 5);
+ const li = (i, a, b, c) => `<li><i>${i}</i><div>${a}<span>${b}</span></div><em>${c}</em></li>`, empty = (a, b) => `<li><i>–</i><div>${a}<span>${b}</span></div><em></em></li>`;
+ $('lb').innerHTML = cLoaded ? `<div class="card champ"><h3>${esc(mName)} GT challenge</h3><p class="note" style="margin:4px 0 0">Heaviest trevally logged this month.</p><ol>${G.length ? G.map((c, i) => li(i + 1, esc(nm(c.user_id)), esc(c.species) + ' · ' + esc(spotName(c)), esc(+c.kg) + ' kg')).join('') : empty('No entries yet', 'Log a trevally with its weight')}</ol></div>` +
+  `<div class="card"><h3>Records by species</h3><ol>${R.length ? R.map((c, i) => li(i + 1, esc(c.species), esc(nm(c.user_id)) + ' · ' + esc(spotName(c)), esc(+c.kg) + ' kg')).join('') : empty('No weighed catches yet', 'Records appear here')}</ol></div>` +
+  `<div class="card"><h3>Top anglers</h3><ol>${A.length ? A.map(([id, n], i) => li(i + 1, esc(nm(id)), 'catches logged', n)).join('') : empty('No anglers yet', 'Be the first')}</ol></div>` : '';
+ // my log
+ const M = user ? catches.filter(c => c.user_id == user.id) : [];
+ const hr = c => new Date(new Date(c.caught_at).getTime() + TZ * 36e5).getUTCHours();
+ const tally = (arr, f) => { const o = {}; for (const c of arr) { const k = f(c); if (k != null) o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+ const big = M.filter(c => c.kg).sort((a, b) => b.kg - a.kg)[0], bs = tally(M, c => c.spot)[0], bh = tally(M, hr)[0];
+ $('logBody').hidden = !user; $('kpis').hidden = !user;
+ $('kpis').innerHTML = [[M.length, 'Catches logged'], [new Set(M.map(c => c.species)).size, 'Species'], [big ? (+big.kg) + ' kg' : '–', big ? 'Biggest: ' + big.species : 'Biggest fish'], [bs ? (byId(bs[0]) || { n: '?' }).n : '–', 'Best spot'], [bh ? String(bh[0]).padStart(2, '0') + ':00' : '–', 'Best hour']].map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+ const bySp = tally(M, c => c.species).slice(0, 8), mx = bySp.length ? bySp[0][1] : 1;
+ $('bySp').innerHTML = bySp.length ? bySp.map(([k, v]) => `<div class="r"><span>${esc(k)}</span><div class="bar"><i style="width:${v / mx * 100}%;background:var(--mint)"></i></div><em>${v}</em></div>`).join('') : '<p class="note">Log your first catch to see stats.</p>';
+ const H = Array(24).fill(0); M.forEach(c => H[hr(c)]++); const hm = Math.max(1, ...H);
+ $('byHr').innerHTML = H.map((v, i) => `<div title="${i}:00 · ${v}" style="height:${v / hm * 100}%"></div>`).join('');
+ const pb = {}; for (const c of M) if (c.kg && (!pb[c.species] || +c.kg > +pb[c.species].kg)) pb[c.species] = c;
+ $('pbs').innerHTML = Object.values(pb).length ? Object.values(pb).sort((a, b) => b.kg - a.kg).map(c => `<div class="prow"><div>${esc(c.species)}<span>${esc(spotName(c))} · ${ago(c.caught_at)}</span></div><b>${esc(+c.kg)} kg</b></div>`).join('') : '<p class="note">Add weights to your catches to track personal bests.</p>';
+ $('pins').innerHTML = pins.length ? pins.map(p => `<div class="prow"><div>${esc(p.name)}<span>${esc(p.note || '')} · ${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}</span></div><button data-pin="${esc(p.id)}">Delete</button></div>`).join('') : '<p class="note">No pins yet. Open the map and tap "Add private pin".</p>';
+ $('myFeed').innerHTML = !user ? '<p class="note">Sign in to see your catches.</p>' : M.length ? M.map(c => card(c, true)).join('') : '<p class="note">No catches yet.</p>';
+}
+// catch form
+async function shrink(file){ try { const bm = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(bm.width, bm.height)); const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); return await new Promise(r => cv.toBlob(r, 'image/jpeg', .82)); } catch (e) { return null; } }
+$('cPh').addEventListener('change', async e => { const f = e.target.files[0]; photoBlob = null; $('cPrev').hidden = true; $('cAI').hidden = true; $('cAIo').textContent = ''; if (!f) return; $('cPhN').textContent = 'Preparing photo…'; photoBlob = await shrink(f);
+ if (photoBlob) { $('cPrev').src = URL.createObjectURL(photoBlob); $('cPrev').hidden = false; $('cPhN').textContent = 'Ready · ' + Math.round(photoBlob.size / 1024) + ' KB, location removed'; $('cAI').hidden = false; } else $('cPhN').textContent = 'That photo could not be read. Try a JPEG.'; });
+$('cAI').addEventListener('click', async () => { if (!sb || !photoBlob) return; const b = $('cAI'); b.disabled = true; $('cAIo').textContent = 'Looking at the photo…';
+ try { const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(photoBlob); });
+  const { data, error } = await sb.functions.invoke('identify-fish', { body: { image: b64, mediaType: 'image/jpeg' } });
+  if (error) { let m = 'AI identification is not available yet.'; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (x) {} $('cAIo').textContent = m; }
+  else { const sp0 = SPECIES.includes(data.species) ? data.species : 'Other'; $('cSp').value = sp0; $('cAIo').textContent = 'AI: ' + (data.common_name || sp0) + ' (' + (data.confidence || '?') + ' confidence). ' + (data.notes || '') + ' Change it if wrong.'; }
+ } catch (e) { $('cAIo').textContent = 'AI identification is not available yet.'; }
+ b.disabled = false; });
+$('cf').addEventListener('submit', async e => { e.preventDefault(); if (!sb || !user) return; const btn = $('cSave'); btn.disabled = true; $('cMsg').textContent = 'Saving…';
+ try { let photo_path = null;
+  if (photoBlob) { $('cMsg').textContent = 'Uploading photo…'; const path = user.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg'; const { error } = await sb.storage.from('catch-photos').upload(path, photoBlob, { contentType: 'image/jpeg' }); if (error) throw error; photo_path = path; }
+  const kg = parseFloat($('cKg').value), cm = parseInt($('cCm').value);
+  const { error } = await sb.from('catches').insert({ spot: $('cSpot').value, species: $('cSp').value, kg: isFinite(kg) ? Math.round(kg * 10) / 10 : null, cm: isFinite(cm) ? cm : null, method: $('cMe').value, water: $('cWa').value, note: $('cNote').value.trim().slice(0, 400) || null, photo_path, hide_spot: $('cHide').checked });
+  if (error) throw error;
+  $('cf').reset(); photoBlob = null; $('cPrev').hidden = true; $('cAI').hidden = true; $('cAIo').textContent = ''; $('cPhN').textContent = 'Optional. Resized and stripped of location before upload.'; $('cSpot').value = st.spot;
+  $('cMsg').textContent = 'Saved.'; await loadFeed(); location.hash = 'community';
+ } catch (err) { $('cMsg').textContent = 'Could not save: ' + (err.message || 'try again'); }
+ btn.disabled = false; });
+// feed actions
+document.addEventListener('click', async e => {
+ const d = e.target.closest('[data-del],[data-rep],[data-pin]'); if (!d || !sb || !user) return;
+ if (d.dataset.armed != '1') { d.dataset.armed = '1'; const t = d.textContent; d.textContent = 'Tap again'; setTimeout(() => { d.dataset.armed = ''; d.textContent = t; }, 4000); return; }
+ if (d.dataset.del) { const c = catches.find(x => x.id == d.dataset.del); const { error } = await sb.from('catches').delete().eq('id', d.dataset.del); if (!error && c && c.photo_path) sb.storage.from('catch-photos').remove([c.photo_path]); loadFeed(); }
+ if (d.dataset.rep) { await sb.from('reports').insert({ catch_id: d.dataset.rep }); d.textContent = 'Reported'; d.disabled = true; }
+ if (d.dataset.pin) { await sb.from('pins').delete().eq('id', d.dataset.pin); loadMine(); }
+});
+$('fil').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fil = b.dataset.f; document.querySelectorAll('#fil button').forEach(x => x.setAttribute('aria-pressed', x == b)); renderAll(); });
+$('refresh').addEventListener('click', () => loadFeed());
+// private pins on the map
+function drawPins(){ if (!map) return; pinMarkers.forEach(m => m.remove()); pinMarkers = [];
+ for (const p of pins) { const el = document.createElement('div'); el.className = 'pinmk'; el.title = p.name; el.addEventListener('click', ev => { ev.stopPropagation(); const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${esc(p.name)}</b><span>${esc(p.note || 'Private pin')}</span>`; if (popup) popup.remove(); popup = new maplibregl.Popup({ offset: 14 }).setLngLat([p.lon, p.lat]).setDOMContent(box).addTo(map); });
+  pinMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map)); } }
+function setPinMode(on){ pinMode = on; $('map').classList.toggle('pinning', on); $('pinBtn').textContent = on ? 'Cancel' : '+ Add private pin'; $('pinHint').textContent = on ? 'Tap the map where you want the pin.' : 'Only you can see your pins.'; if (!on) { $('pinF').hidden = true; pinDraft = null; } }
+function onMapClick(e){ if (!pinMode) return; pinDraft = { lat: +e.lngLat.lat.toFixed(5), lon: +e.lngLat.lng.toFixed(5) }; $('pinF').hidden = false; $('pinHint').textContent = 'Pin at ' + pinDraft.lat + ', ' + pinDraft.lon + '. Name it and save.'; $('pName').focus(); }
+$('pinBtn').addEventListener('click', () => setPinMode(!pinMode));
+$('pCancel').addEventListener('click', () => setPinMode(false));
+$('pinHere').addEventListener('click', () => { if (!navigator.geolocation) { $('pinHint').textContent = 'This browser cannot share your location.'; return; } $('pinHint').textContent = 'Finding your location…';
+ navigator.geolocation.getCurrentPosition(p => { pinDraft = { lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) }; pinMode = true; $('pinF').hidden = false; $('pinHint').textContent = 'Pin at your location (' + pinDraft.lat + ', ' + pinDraft.lon + '). Name it and save.'; if (map) map.easeTo({ center: [pinDraft.lon, pinDraft.lat], zoom: 12 }); $('pName').focus(); },
+  () => { $('pinHint').textContent = 'Location not allowed. Tap the map instead.'; }, { enableHighAccuracy: true, timeout: 15000 }); });
+$('pinF').addEventListener('submit', async e => { e.preventDefault(); if (!sb || !user || !pinDraft) return; const { error } = await sb.from('pins').insert({ name: $('pName').value.trim().slice(0, 40), note: $('pNote').value.trim().slice(0, 120) || null, lat: pinDraft.lat, lon: pinDraft.lon });
+ if (error) { $('pinHint').textContent = 'Could not save the pin: ' + error.message; return; } $('pinF').reset(); setPinMode(false); $('pinHint').textContent = 'Pin saved. Only you can see it.'; loadMine(); });
 
 // ---------- start ----------
 WX = store.get(CACHE_KEY);
-draw(); route(); ensureWX();
+draw(); route(); ensureWX(); initSB();
 setInterval(() => { ensureWX(); draw(); }, 5 * 60e3);
 addEventListener('online', () => ensureWX());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensureWX(); draw(); } });

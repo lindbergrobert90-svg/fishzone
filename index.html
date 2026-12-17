@@ -191,6 +191,56 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
 .soon{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
 .soon .ico{width:74px;height:74px;border-radius:22px;background:#45e3c21f;display:grid;place-items:center;color:var(--mint)}
 .soon ul{margin:12px 0 0;padding-left:18px;color:#cfdde6}
+.acct{margin-top:16px;background:var(--surf2);border-radius:16px;padding:14px}
+.acct .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.acct input{flex:1 1 200px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
+.gbtn{background:#fff;color:#1f1f1f}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.form label{display:block;font-size:13px;font-weight:600}
+.form input,.form select,.form textarea{display:block;width:100%;margin-top:5px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surf2);padding:8px 12px;font-size:16px;font-weight:400}
+.form textarea{min-height:84px;resize:vertical}
+.form .chk{display:flex;gap:10px;align-items:center;font-weight:500;font-size:14.5px}
+.form .chk input{width:22px;min-height:22px;margin:0;accent-color:var(--mint)}
+.photo{display:flex;gap:14px;align-items:center;border:1.5px dashed #2f4a60;border-radius:16px;padding:14px}
+.photo img{width:96px;height:96px;object-fit:cover;border-radius:12px}
+.msg{margin-top:10px;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpis div{background:var(--surf);border:1px solid var(--line);border-radius:20px;padding:14px 16px}
+.kpis b{display:block;font-family:"Inter Tight";font-size:24px;line-height:1.15;color:var(--mint)}
+.kpis span{font-size:13px;color:var(--mute)}
+.bars{display:grid;gap:9px;margin-top:14px}
+.bars .r{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 28px;gap:10px;align-items:center;font-size:14px}
+.bars .r em{font-style:normal;text-align:end;color:var(--mute)}
+.hrs{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:100px;margin-top:14px}
+.hrs div{background:var(--mint);border-radius:3px 3px 0 0;min-height:2px}
+.hx2{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
+.prow{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.prow:last-child{border-bottom:0}.prow span{color:var(--mute);font-size:13px;display:block}
+.prow button,.cc .lnk{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:36px;font-size:13px;padding:0 4px}
+.chips{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.chips button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surf);font-weight:600;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--mint);color:var(--onmint);border-color:var(--mint)}
+.lb{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.lb ol{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.lb li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;background:var(--surf2);border-radius:12px;padding:9px 12px}
+.lb li i{font-style:normal;font-weight:800;color:var(--mint)}
+.lb li span{display:block;font-size:12px;color:var(--mute)}
+.lb li em{font-style:normal;font-weight:800;font-family:"Inter Tight"}
+.lb .champ{background:linear-gradient(160deg,#0f4a48,#0f2533);border-color:#1f5550}
+.feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.cc{padding:0;overflow:hidden}
+.cc .img{aspect-ratio:4/3;background:var(--surf2) center/cover}
+.cc .b{padding:12px 16px 14px}
+.cc h3{font-size:18px}
+.cc .meta{font-size:13px;color:var(--mute);margin-top:3px}
+.cc .nt{font-size:14px;margin-top:8px;overflow-wrap:anywhere}
+.cc .ft{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px;color:var(--mute);gap:6px}
+.pinbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.pinf{display:grid;gap:8px;margin-top:10px;background:var(--surf2);border-radius:14px;padding:12px}
+.pinf label{font-size:13px;font-weight:600}
+.pinf input{display:block;width:100%;margin-top:4px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
+.pinmk{width:18px;height:18px;transform:rotate(45deg);background:#c084fc;border:2px solid #0b1a26;border-radius:3px;cursor:pointer}
+#map.pinning{outline:2px dashed var(--mint);outline-offset:3px}
 .foot{font-size:12.5px;color:var(--mute);text-align:center;padding:8px 0 16px}
 .err{background:#5a2a1a;border:1px solid #8a4a2a;color:#ffd9c7;border-radius:14px;padding:10px 14px;font-size:14px}
 </style>
@@ -248,26 +298,62 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
  <div class="card">
   <div class="chead"><h2>Fishing map</h2><span class="note">Tap a marker</span></div>
   <div id="map" role="region" aria-label="Map of fishing spots in Sri Lanka"></div>
-  <div class="legend"><span><i style="background:#45e3c2"></i>Great 75+</span><span><i style="background:#2a9d8f"></i>Good 60+</span><span><i style="background:#4b7f8c"></i>Fair 45+</span><span><i style="background:#3b4f5e"></i>Poor</span></div>
+  <div class="pinbar" id="pinbar" hidden><button class="btn" id="pinBtn" type="button">+ Add private pin</button><button class="btn ghost" id="pinHere" type="button">Pin my location</button><span class="note" id="pinHint">Only you can see your pins.</span></div>
+  <form id="pinF" class="pinf" hidden><label>Pin name<input id="pName" maxlength="40" placeholder="e.g. Reef edge north of jetty" required></label><label>Note<input id="pNote" maxlength="120" placeholder="Depth, best tide, lure…"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">Save pin</button><button class="btn ghost" type="button" id="pCancel">Cancel</button></div></form>
+  <div class="legend"><span><i style="background:#45e3c2"></i>Great 75+</span><span><i style="background:#2a9d8f"></i>Good 60+</span><span><i style="background:#4b7f8c"></i>Fair 45+</span><span><i style="background:#3b4f5e"></i>Poor</span><span><i style="background:#c084fc;border-radius:2px"></i>Your private pins</span></div>
  </div>
  <div class="card"><div class="chead"><h3>All spots right now</h3><span class="note" id="rCount"></span></div><ol class="rank" id="rank"></ol></div>
 </section>
 
 <section id="v-scanner" class="view" hidden>
- <div class="card soon"><div class="ico"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
-  <div><h2>Fish Scanner</h2><p class="note" style="margin:6px 0 0;font-size:14.5px">Coming in phase 3, together with sign-in.</p><ul><li>Photograph your catch; AI suggests the species</li><li>Save it with weight, length, method and spot</li><li>Photos without GPS data, so your spots stay secret</li></ul></div></div>
+ <div class="card">
+  <div class="soon" style="margin:0"><div class="ico"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+   <div><h2>Fish Scanner</h2><p class="note" style="margin:6px 0 0;font-size:14.5px">Photograph your catch, let AI suggest the species, and save it to your log and the community feed. Photos are saved without GPS data.</p></div></div>
+  <div class="acct" data-acct></div>
+ </div>
+ <form class="card" id="cf" hidden>
+  <div class="photo"><img id="cPrev" alt="" hidden><div style="flex:1"><label class="btn" for="cPh" style="cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take or choose photo</label><input id="cPh" type="file" accept="image/*" hidden>
+   <div class="note" id="cPhN" style="margin-top:8px">Optional. Resized and stripped of location before upload.</div>
+   <button class="btn ghost" type="button" id="cAI" hidden style="margin-top:8px">Identify species with AI</button><div id="cAIo" class="note" role="status" style="margin-top:6px;color:var(--ink)"></div></div></div>
+  <div class="form">
+   <label>Species<select id="cSp"></select></label>
+   <label>Spot<select id="cSpot"></select></label>
+   <label>Weight (kg)<input id="cKg" type="number" min="0" max="1000" step="0.1" inputmode="decimal" placeholder="e.g. 12.5"></label>
+   <label>Length (cm)<input id="cCm" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="optional"></label>
+   <label>Method<select id="cMe"><option>Popping</option><option>Jigging</option><option>Spinning</option><option>Trolling</option><option>Bait</option><option>Fly</option><option>Other</option></select></label>
+   <label>Water<select id="cWa"><option>Clear</option><option>Slightly murky</option><option>Murky</option></select></label>
+   <label style="grid-column:1/-1">Note<textarea id="cNote" maxlength="400" placeholder="Lure, tide, what worked…"></textarea></label>
+   <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="cHide"> Keep the spot secret (show "Sri Lanka" only)</label>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="cSave" type="submit">Save catch</button></div>
+  <div class="msg" id="cMsg" role="status"></div>
+ </form>
 </section>
+
 <section id="v-log" class="view" hidden>
- <div class="card soon"><div class="ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></div>
-  <div><h2>My fishing log</h2><p class="note" style="margin:6px 0 0;font-size:14.5px">Coming in phase 3.</p><ul><li>Catch diary with personal bests</li><li>Your best spots and hours</li><li>Private GPS pins only you can see</li></ul></div></div>
+ <div class="card"><div class="chead"><h2>My fishing log</h2><a href="#scanner" class="note" style="color:var(--mint);font-weight:600">+ Log a catch</a></div><div class="acct" data-acct></div></div>
+ <div class="kpis" id="kpis"></div>
+ <div class="two" id="logBody">
+  <div class="card"><h3>Catches by species</h3><div id="bySp" class="bars"></div></div>
+  <div class="card"><h3>When you catch fish</h3><div id="byHr" class="hrs"></div><div class="hx2"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
+  <div class="card"><h3>Personal bests</h3><div id="pbs"></div></div>
+  <div class="card"><div class="chead"><h3>My private pins</h3><a href="#map" class="note" style="color:var(--mint);font-weight:600">Add on map</a></div><div id="pins"></div></div>
+ </div>
+ <div class="card"><h3>My catches</h3><div class="feed" id="myFeed" style="margin-top:14px"></div></div>
 </section>
+
 <section id="v-community" class="view" hidden>
- <div class="card soon"><div class="ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg></div>
-  <div><h2>Community</h2><p class="note" style="margin:6px 0 0;font-size:14.5px">Coming in phase 3.</p><ul><li>Catch feed with photos</li><li>Records by species and top anglers</li><li>Monthly GT challenge</li></ul></div></div>
+ <div class="card"><div class="chead"><div><h2>Community</h2><p class="note" style="margin:6px 0 0">Catch reports, records and this month's challenge.</p></div><a class="btn" href="#scanner">+ Log a catch</a></div></div>
+ <div class="lb" id="lb"></div>
+ <div class="card" style="padding:16px 20px"><div class="chead"><h3>Catch feed</h3><button class="btn ghost" id="refresh" type="button" style="min-height:38px">Refresh</button></div>
+  <div class="chips" id="fil"><button data-f="all" aria-pressed="true">All spots</button><button data-f="spot" aria-pressed="false">This spot</button></div></div>
+ <div class="feed" id="feed"><p class="note">Loading catches…</p></div>
 </section>
 <p class="foot">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Map © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Tide times are estimates.</p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
-<script src="spots.js?v=5" defer></script>
-<script src="app.js?v=6" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+<script src="config.js?v=6" defer></script>
+<script src="spots.js?v=6" defer></script>
+<script src="app.js?v=7" defer></script>
 </body></html>
