@@ -36,7 +36,7 @@ async function fetchWX(){
   const mu = 'https://marine-api.open-meteo.com/v1/marine?latitude=' + off.map(o => o[0]).join(',') + '&longitude=' + off.map(o => o[1]).join(',') +
    '&current=wave_height,sea_surface_temperature&hourly=wave_height&forecast_days=3&timezone=' + encodeURIComponent(TZNAME);
   const [fr, mr] = await Promise.all([fetch(fu), fetch(mu).catch(() => null)]);
-  if (!fr.ok) throw new Error('weather ' + fr.status);
+  if (!fr.ok) { let why = 'HTTP ' + fr.status; try { const j = await fr.json(); if (j && j.reason) why = j.reason; } catch (e) {} throw new Error(why); }
   let f = await fr.json(); if (!Array.isArray(f)) f = [f];
   let m = null; if (mr && mr.ok) { m = await mr.json(); if (!Array.isArray(m)) m = [m]; }
   const data = { at: Date.now(), spots: {} };
@@ -135,7 +135,7 @@ function draw(){
  $('clock').textContent = fmt(ctx.h) + ' · ' + ctx.d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
  $('mode').value = st.mode; fillSel(); $('sel').value = s.id; $('eyeSpot').textContent = s.n;
  const live = c.live; $('srcPill').className = 'pill' + (live ? ' live' : ''); $('srcPill').textContent = loading ? 'Updating…' : live ? 'Live' : 'Sample data';
- $('err').hidden = !wxErr || !!WX; $('err').textContent = 'Live weather could not be loaded, so sample values are shown. Check your connection; it retries automatically.';
+ $('err').hidden = !wxErr || !!WX; $('err').textContent = 'Live weather could not be loaded (' + (wxErr ? wxErr.message : '') + '), so sample values are shown. It retries automatically.';
  $('num').textContent = r.tot; $('lbl').textContent = VERD[tl]; $('lbl').style.color = r.tot >= 60 ? '#45e3c2' : '#c2d3dd';
  $('arc').setAttribute('stroke-dasharray', r.tot + ' 100'); $('arc').setAttribute('stroke', tier(r.tot)[1]);
  const hs = dayScores(s, ctx), mx = Math.max(...hs), bi = hs.indexOf(mx); let a = bi, b = bi; while (a > 0 && hs[a - 1] >= mx - 4) a--; while (b < 23 && hs[b + 1] >= mx - 4) b++;
@@ -176,11 +176,14 @@ function draw(){
 // ---------- map (MapLibre + OpenFreeMap) ----------
 let map = null, markers = {}, popup = null;
 function initMap(){
- if (map || !window.maplibregl) return;
+ if (map) return;
+ if (!window.maplibregl) { $('map').innerHTML = '<p class="note" style="padding:20px">The map library could not load. Check your connection and reload.</p>'; return; }
+ try {
  map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', bounds: [[79.45, 5.85], [82.05, 9.9]], fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true } });
  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
  map.on('load', () => draw());
+ } catch (e) { map = null; $('map').innerHTML = '<p class="note" style="padding:20px">This device or browser cannot show the map (WebGL is off or not supported). The spot list below still works.</p>'; }
 }
 function drawMarkers(rk, s){
  if (!map) return;
@@ -209,7 +212,7 @@ $('rank').addEventListener('click', e => { const b = e.target.closest('button');
 
 // ---------- start ----------
 WX = store.get(CACHE_KEY);
-route(); draw(); ensureWX();
+draw(); route(); ensureWX();
 setInterval(() => { ensureWX(); draw(); }, 5 * 60e3);
 addEventListener('online', () => ensureWX());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensureWX(); draw(); } });
