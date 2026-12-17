@@ -101,3 +101,12 @@ create policy "catch photos upload own folder" on storage.objects for insert to 
 drop policy if exists "catch photos delete own" on storage.objects;
 create policy "catch photos delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'catch-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Let the app reach the tables through the Data API (the rules above still decide who sees and changes what)
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.catches to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
+grant insert, update, delete on public.catches to authenticated;
+grant select, insert, update, delete on public.pins to authenticated;
+grant insert on public.reports to authenticated;
+grant select, insert on public.ai_scans to authenticated;
