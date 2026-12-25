@@ -27,7 +27,7 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
 
--- Catches: everyone can read, only the owner can add, change or delete
+-- Catches: hidden spots are readable only by their owner (others use the catches_feed view); only the owner can add, change or delete
 create table if not exists public.catches (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -46,13 +46,25 @@ create table if not exists public.catches (
 create index if not exists catches_caught_at on public.catches (caught_at desc);
 alter table public.catches enable row level security;
 drop policy if exists "catches are public" on public.catches;
-create policy "catches are public" on public.catches for select using (true);
+drop policy if exists "read open or own catches" on public.catches;
+create policy "read open or own catches" on public.catches for select using (not hide_spot or auth.uid() = user_id);
 drop policy if exists "own catch insert" on public.catches;
 create policy "own catch insert" on public.catches for insert with check (auth.uid() = user_id);
 drop policy if exists "own catch update" on public.catches;
 create policy "own catch update" on public.catches for update using (auth.uid() = user_id);
 drop policy if exists "own catch delete" on public.catches;
 create policy "own catch delete" on public.catches for delete using (auth.uid() = user_id);
+
+-- The feed: shows every catch, but blanks the spot of other people's hidden catches.
+drop view if exists public.catches_feed;
+create view public.catches_feed with (security_barrier = true, security_invoker = false) as
+  select id, user_id,
+         case when hide_spot and user_id is distinct from auth.uid() then null else spot end as spot,
+         species, kg, cm, method, water, note, photo_path, hide_spot, caught_at, created_at
+  from public.catches;
+-- Read only: nobody can change catches through the feed.
+revoke all on public.catches_feed from public, anon, authenticated;
+grant select on public.catches_feed to anon, authenticated;
 
 -- Private pins: only the owner can see them
 create table if not exists public.pins (

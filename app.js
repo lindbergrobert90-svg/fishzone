@@ -283,7 +283,7 @@ async function initSB(){
  $('cSpot').innerHTML = SPOTS.map(x => `<option value="${x.id}">${esc(x.n)}</option>`).join('');
  if (!window.supabase || !CFG.supabaseUrl || !CFG.supabaseAnonKey) { renderAcct(); cLoaded = null; renderAll(); return; }
  sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
- sb.auth.onAuthStateChange((ev, session) => { const was = user && user.id; user = session ? session.user : null; if ((user && user.id) !== was) { loadMine(); renderAcct(); renderAll(); }
+ sb.auth.onAuthStateChange((ev, session) => { const was = user && user.id; user = session ? session.user : null; if ((user && user.id) !== was) { loadMine(); renderAcct(); renderAll(); if (cLoaded !== undefined) setTimeout(loadFeed, 0); }
   if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + (location.hash || '#scanner')); });
  const { data } = await sb.auth.getSession(); user = data.session ? data.session.user : null;
  renderAcct(); loadFeed(); loadMine();
@@ -307,9 +307,22 @@ document.addEventListener('click', async e => {
  if (t.hasAttribute('data-rn')) { const row = t.closest('.row'); row.innerHTML = `<input data-nn maxlength="40" value="${esc(profile ? profile.display_name : '')}" aria-label="Display name"><button class="btn" type="button" data-ns>Save name</button>`; }
  if (t.hasAttribute('data-ns')) { const v = box.querySelector('[data-nn]').value.trim().slice(0, 40); if (!v) return; const { error } = await sb.from('profiles').upsert({ id: user.id, display_name: v }); if (!error) { profile = { id: user.id, display_name: v }; names[user.id] = v; } renderAcct(); renderAll(); }
 });
+// Hidden spots: the catches_feed view blanks the spot of other people's hidden catches on the server.
+// Until that view exists in the database, never ask for the spot of those catches.
+const FEED_COLS = 'id,user_id,species,kg,cm,method,water,note,photo_path,hide_spot,caught_at,created_at';
+async function fetchFeed(){
+ const r = await sb.from('catches_feed').select('*').order('caught_at', { ascending: false }).limit(300);
+ if (!r.error || !['PGRST205', '42P01'].includes(r.error.code)) return r;
+ const newest = q => q.order('caught_at', { ascending: false }).limit(300);
+ let hidden = sb.from('catches').select(FEED_COLS).eq('hide_spot', true); if (user) hidden = hidden.neq('user_id', user.id);
+ const open = user ? sb.from('catches').select('*').or('hide_spot.eq.false,user_id.eq.' + user.id) : sb.from('catches').select('*').eq('hide_spot', false);
+ const [o, h] = await Promise.all([newest(open), newest(hidden)]);
+ if (o.error || h.error) return o.error ? o : h;
+ return { data: o.data.concat(h.data).sort((x, y) => new Date(y.caught_at) - new Date(x.caught_at)).slice(0, 300), error: null };
+}
 async function loadFeed(){
  if (!sb) return;
- const { data, error } = await sb.from('catches').select('*').order('caught_at', { ascending: false }).limit(300);
+ const { data, error } = await fetchFeed();
  if (error) { cLoaded = false; $('feed').innerHTML = '<p class="note">Could not load catches: ' + esc(error.message) + '</p>'; return; }
  catches = data || []; cLoaded = true;
  const ids = [...new Set(catches.map(c => c.user_id).concat(user ? [user.id] : []))];
