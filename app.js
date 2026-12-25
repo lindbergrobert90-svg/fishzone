@@ -192,19 +192,44 @@ function initMap(){
  map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/dark', bounds: [[79.45, 5.85], [82.05, 9.9]], fitBoundsOptions: { padding: { top: 30, bottom: 50, left: 20, right: 60 } }, attributionControl: { compact: true } });
  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
- map.on('load', () => { styled = true; draw(); drawPins(); const at = document.querySelector('#map .maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show'); });
+ map.on('load', () => { styled = styleReady = true; applyBase(); draw(); drawPins(); const at = document.querySelector('#map .maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show'); });
  map.on('error', () => { if (!styled && !fellBack) { fellBack = true; map.setStyle('https://tiles.openfreemap.org/styles/liberty'); } });
  map.on('moveend', layout);
  map.on('click', e => onMapClick(e));
  } catch (e) { map = null; $('map').innerHTML = '<p class="note" style="padding:20px">This device or browser cannot show the map (WebGL is off or not supported). The spot list below still works.</p>'; }
 }
+// Satellite layer: Sentinel-2 cloudless 2016 (CC BY 4.0, commercial use allowed; newer years are not). About 10 m per pixel.
+const SAT = { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14,
+ attribution: '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)' };
+const mv = Object.assign({ base: 'map', show: 'bite' }, store.get('fz_map') || {});
+const lblPaint = {}; let styleReady = false;
+function applyBase(){
+ const sat = mv.base == 'sat';
+ document.querySelectorAll('#mBase button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b == mv.base));
+ if (!map || !styleReady) return; // runs again when the map has loaded
+ const L = map.getStyle().layers, sym = L.filter(l => l.type == 'symbol' && l.layout && l.layout['text-field']);
+ if (sat && !map.getLayer('fz-sat')) { if (!map.getSource('fz-sat')) map.addSource('fz-sat', SAT); const first = L.find(l => l.type == 'symbol'); map.addLayer({ id: 'fz-sat', type: 'raster', source: 'fz-sat', paint: { 'raster-brightness-max': 1, 'raster-saturation': .1, 'raster-contrast': .08 } }, first && first.id); }
+ if (!sat && map.getLayer('fz-sat')) { map.removeLayer('fz-sat'); map.removeSource('fz-sat'); }
+ // labels need more contrast on top of photos
+ for (const l of sym) { if (!lblPaint[l.id]) lblPaint[l.id] = ['text-color', 'text-halo-color', 'text-halo-width'].map(k => [k, map.getPaintProperty(l.id, k)]);
+  const p = sat ? [['text-color', '#ffffff'], ['text-halo-color', '#0b1a26'], ['text-halo-width', 1.4]] : lblPaint[l.id]; for (const [k, v] of p) map.setPaintProperty(l.id, k, v); }
+}
+// Catches per spot. Catches with a hidden spot are never counted on the map.
+const NEW_MS = 7 * 864e5;
+function catchStats(){ const o = {}; for (const c of catches) { if (c.hide_spot || !byId(c.spot)) continue; const q = o[c.spot] || (o[c.spot] = { n: 0, fresh: false, list: [] }); q.n++; if (q.list.length < 3) q.list.push(c); const age = Date.now() - new Date(c.caught_at).getTime(); if (age >= 0 && age < NEW_MS) q.fresh = true; } return o; }
+const FISH = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 12c2.6-4 6-5.8 9.4-5.8 3 0 5.4 1.6 7 4L22 7.4v9.2l-3.6-2.8c-1.6 2.4-4 4-7 4C8 17.8 4.6 16 2 12zm5.2-2.3a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>';
+function setShow(){ document.querySelectorAll('#mShow button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s == mv.show)); $('lgBite').hidden = mv.show != 'bite'; $('lgCatch').hidden = mv.show != 'catch'; }
+function mapNote(cs){ const el = $('mNote'); let t = ''; if (mv.show == 'catch' && !Object.keys(cs).length) t = cLoaded ? 'No catches with a public spot yet. Log one in the Log tab and it shows here.' : cLoaded === false ? 'Could not load catches. Check your connection.' : cLoaded === null ? 'Catches show here when the database is connected.' : 'Loading catches…'; if (el.textContent != t) el.textContent = t; el.hidden = !t; }
+$('mBase').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mv.base = b.dataset.b; store.set('fz_map', mv); applyBase(); });
+$('mShow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mv.show = b.dataset.s; store.set('fz_map', mv); if (popup) popup.remove(); for (const id in markers) { markers[id].remove(); delete markers[id]; } setShow(); layout(); });
 let lastRK = [], lastSel = null, groups = [];
 function mkEl(cls){ const el = document.createElement('button'); el.type = 'button'; el.className = cls; return el; }
 function drawMarkers(rk, s){ lastRK = rk; lastSel = s; layout(); }
 // Spots closer than ~44 px on screen are grouped into one marker; tap it to zoom in.
 function layout(){
  if (!map || !lastRK.length) return;
- const pts = lastRK.map(o => ({ o, p: map.project([o.x.lon, o.x.lat]) })), used = new Set(), next = [];
+ const cs = catchStats(), cm = mv.show == 'catch'; mapNote(cs);
+ const pts = lastRK.filter(o => !cm || cs[o.x.id]).map(o => ({ o, p: map.project([o.x.lon, o.x.lat]) })), used = new Set(), next = [];
  for (const a of pts) { if (used.has(a.o.x.id)) continue; const g = [a]; used.add(a.o.x.id);
   for (const b of pts) if (!used.has(b.o.x.id) && Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y) < 44) { g.push(b); used.add(b.o.x.id); }
   next.push(g.map(q => q.o)); }
@@ -214,18 +239,23 @@ function layout(){
  for (const g of next) {
   if (g.length == 1) { const { x, v } = g[0]; let mk = markers[x.id];
    if (!mk) { const el = mkEl('mk'); el.setAttribute('aria-label', x.n); el.addEventListener('click', e => { e.stopPropagation(); openPop(x.id); }); mk = markers[x.id] = new maplibregl.Marker({ element: el }).setLngLat([x.lon, x.lat]).addTo(map); }
-   const el = mk.getElement(); el.textContent = v; el.style.background = tier(v)[1]; el.style.color = inkOn(v); el.classList.toggle('on', lastSel && x.id == lastSel.id); el.dataset.v = v;
+   const el = mk.getElement(); const q = cs[x.id], tag = q && q.fresh ? '<u>NEW</u>' : ''; el.dataset.v = v;
+   if (cm) { el.classList.add('ct'); el.innerHTML = FISH + '<i>' + q.n + '</i>' + tag; el.setAttribute('aria-label', x.n + ', ' + q.n + (q.n == 1 ? ' catch' : ' catches') + (tag ? ', new' : '')); }
+   else { el.innerHTML = v + tag; el.style.background = tier(v)[1]; el.style.color = inkOn(v); el.classList.toggle('on', !!lastSel && x.id == lastSel.id); }
   } else {
    const best = g[0], lat = g.reduce((t, o) => t + o.x.lat, 0) / g.length, lon = g.reduce((t, o) => t + o.x.lon, 0) / g.length;
-   const el = mkEl('mk grp'); el.innerHTML = '<b>' + best.v + '</b><i>' + g.length + '</i>'; el.style.background = tier(best.v)[1]; el.style.color = inkOn(best.v);
-   el.setAttribute('aria-label', g.length + ' spots, best ' + best.x.n + ' ' + best.v);
+   const el = mkEl('mk grp'); const tag = g.some(o => cs[o.x.id] && cs[o.x.id].fresh) ? '<u>NEW</u>' : '';
+   if (cm) { const n = g.reduce((t, o) => t + cs[o.x.id].n, 0); el.className = 'mk ct'; el.innerHTML = FISH + '<i>' + n + '</i>' + tag; el.setAttribute('aria-label', n + ' catches at ' + g.length + ' spots, tap to zoom in'); }
+   else { el.innerHTML = '<b>' + best.v + '</b><i>' + g.length + '</i>' + tag; el.style.background = tier(best.v)[1]; el.style.color = inkOn(best.v); el.setAttribute('aria-label', g.length + ' spots, best ' + best.x.n + ' ' + best.v); }
    el.addEventListener('click', e => { e.stopPropagation(); const bb = new maplibregl.LngLatBounds(); g.forEach(o => bb.extend([o.x.lon, o.x.lat])); map.fitBounds(bb, { padding: 70, maxZoom: 13 }); });
    groups.push(new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map));
   }
  }
 }
 function openPop(id){ const x = byId(id), v = markers[id] ? markers[id].getElement().dataset.v : '';
- const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${esc(x.n)}</b><span>${esc(x.r)} · bite index ${esc(v)}</span>`; const bt = document.createElement('button'); bt.textContent = 'Open forecast'; bt.addEventListener('click', () => goSpot(id, 'home')); box.appendChild(bt);
+ const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${esc(x.n)}</b><span>${esc(x.r)} · bite index ${esc(v)}</span>`; const q = catchStats()[id];
+ if (q) box.innerHTML += '<ul>' + q.list.map(c => `<li>${esc(c.species)}${c.kg ? ' · ' + esc(+c.kg) + ' kg' : ''} · ${ago(c.caught_at)}</li>`).join('') + '</ul>';
+ const bt = document.createElement('button'), ct = mv.show == 'catch'; bt.textContent = ct ? 'See catches' : 'Open forecast'; bt.addEventListener('click', () => { if (ct) { goSpot(id, 'community'); document.querySelector('#fil [data-f=spot]').click(); } else goSpot(id, 'home'); }); box.appendChild(bt);
  if (popup) popup.remove(); popup = new maplibregl.Popup({ offset: 22, maxWidth: '260px' }).setLngLat([x.lon, x.lat]).setDOMContent(box).addTo(map); }
 
 // ---------- navigation ----------
@@ -323,6 +353,7 @@ function renderAll(){
  $('pbs').innerHTML = Object.values(pb).length ? Object.values(pb).sort((a, b) => b.kg - a.kg).map(c => `<div class="prow"><div>${esc(c.species)}<span>${esc(spotName(c))} · ${ago(c.caught_at)}</span></div><b>${esc(+c.kg)} kg</b></div>`).join('') : '<p class="note">Add weights to your catches to track personal bests.</p>';
  $('pins').innerHTML = pins.length ? pins.map(p => `<div class="prow"><div>${esc(p.name)}<span>${esc(p.note || '')} · ${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}</span></div><button data-pin="${esc(p.id)}">Delete</button></div>`).join('') : '<p class="note">No pins yet. Open the map and tap "Add private pin".</p>';
  $('myFeed').innerHTML = !user ? '<p class="note">Sign in to see your catches.</p>' : M.length ? M.map(c => card(c, true)).join('') : '<p class="note">No catches yet.</p>';
+ layout();
 }
 // catch form
 async function shrink(file){ try { const bm = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(bm.width, bm.height)); const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); return await new Promise(r => cv.toBlob(r, 'image/jpeg', .82)); } catch (e) { return null; } }
@@ -372,6 +403,7 @@ $('pinF').addEventListener('submit', async e => { e.preventDefault(); if (!sb ||
 
 // ---------- start ----------
 WX = store.get(CACHE_KEY);
+applyBase(); setShow();
 draw(); route(); ensureWX(); initSB();
 setInterval(() => { ensureWX(); draw(); }, 5 * 60e3);
 addEventListener('online', () => ensureWX());
