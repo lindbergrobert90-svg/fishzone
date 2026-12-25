@@ -183,6 +183,8 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
 .sg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
 .sg button{min-height:44px;border:0;border-radius:9px;background:none;color:#c2d3dd;font:600 14px Inter,sans-serif;padding:0 14px;cursor:pointer}
 .sg button[aria-pressed=true]{background:var(--mint);color:var(--onmint)}
+.dramp{display:flex;margin-top:12px;border-radius:8px;overflow:hidden}
+.dramp span{flex:1;font:700 10.5px/22px Inter,sans-serif;text-align:center;white-space:nowrap}
 .mnote{position:absolute;left:12px;right:60px;top:24px;background:#0b1a26e6;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;margin:0;pointer-events:none}
 .pop ul{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:5px;font-size:13px}
 .mk.on{width:42px;height:42px;border:3px solid #fff;font-size:15px}
@@ -308,10 +310,11 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
 <section id="v-map" class="view" hidden>
  <div class="card">
   <div class="chead"><h2>Fishing map</h2><span class="note">Tap a marker</span></div>
-  <div class="mctl"><div class="sg" id="mBase" role="group" aria-label="Map type"><button type="button" data-b="map" aria-pressed="true">Map</button><button type="button" data-b="sat" aria-pressed="false">Satellite</button></div><div class="sg" id="mShow" role="group" aria-label="Show on map"><button type="button" data-s="bite" aria-pressed="true">Bite index</button><button type="button" data-s="catch" aria-pressed="false">Catches</button></div></div>
+  <div class="mctl"><div class="sg" id="mBase" role="group" aria-label="Map type"><button type="button" data-b="map" aria-pressed="true">Map</button><button type="button" data-b="sat" aria-pressed="false">Satellite</button></div><div class="sg" id="mShow" role="group" aria-label="Show on map"><button type="button" data-s="bite" aria-pressed="true">Bite index</button><button type="button" data-s="catch" aria-pressed="false">Catches</button></div><div class="sg" id="mDepth"><button type="button" aria-pressed="false">Depth</button></div></div>
   <div class="mapbox"><div id="map" role="region" aria-label="Map of fishing spots in Sri Lanka"></div><p class="mnote" id="mNote" role="status" hidden></p></div>
   <div class="pinbar" id="pinbar" hidden><button class="btn" id="pinBtn" type="button">+ Add private pin</button><button class="btn ghost" id="pinHere" type="button">Pin my location</button><span class="note" id="pinHint">Only you can see your pins.</span></div>
   <form id="pinF" class="pinf" hidden><label>Pin name<input id="pName" maxlength="40" placeholder="e.g. Reef edge north of jetty" required></label><label>Note<input id="pNote" maxlength="120" placeholder="Depth, best tide, lure…"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">Save pin</button><button class="btn ghost" type="button" id="pCancel">Cancel</button></div></form>
+  <div id="lgDepth" hidden><div class="dramp" id="dRamp" aria-hidden="true"></div><p class="note" style="margin:6px 0 0">Depth in metres. Tap the water to read it. Rough estimates on a grid of about 450 m, weakest close to shore. <b>Not for navigation.</b></p></div>
   <div class="legend" id="lgBite"><span><i style="background:#45e3c2"></i>Great 75+</span><span><i style="background:#2a9d8f"></i>Good 60+</span><span><i style="background:#4b7f8c"></i>Fair 45+</span><span><i style="background:#3b4f5e"></i>Poor</span><span><i style="background:#c084fc;border-radius:2px"></i>Your private pins</span><span><i style="background:#ff6b1a;border-radius:3px"></i>NEW: catch in the last 7 days</span></div>
   <div class="legend" id="lgCatch" hidden><span><i style="background:#1498d5"></i>Logged catches, with the number</span><span><i style="background:#ff6b1a;border-radius:3px"></i>NEW: catch in the last 7 days</span><span><i style="background:#c084fc;border-radius:2px"></i>Your private pins</span></div>
  </div>
@@ -362,7 +365,7 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
   <div class="chips" id="fil"><button data-f="all" aria-pressed="true">All spots</button><button data-f="spot" aria-pressed="false">This spot</button></div></div>
  <div class="feed" id="feed"><p class="note">Loading catches…</p></div>
 </section>
-<p class="foot">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Map © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Satellite: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (contains modified Copernicus Sentinel data 2016 &amp; 2017). Tide times are estimates. <a href="privacy.html">Privacy policy</a></p>
+<p class="foot">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Map © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Satellite: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (contains modified Copernicus Sentinel data 2016 &amp; 2017). Depths: <a href="https://www.gebco.net" target="_blank" rel="noopener">GEBCO Compilation Group (2026) GEBCO 2026 Grid</a>, simplified, not for navigation. Tide times are estimates. <a href="privacy.html">Privacy policy</a></p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>

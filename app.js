@@ -192,7 +192,7 @@ function initMap(){
  map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/dark', bounds: [[79.45, 5.85], [82.05, 9.9]], fitBoundsOptions: { padding: { top: 30, bottom: 50, left: 20, right: 60 } }, attributionControl: { compact: true } });
  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
- map.on('load', () => { styled = styleReady = true; applyBase(); draw(); drawPins(); const at = document.querySelector('#map .maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show'); });
+ map.on('load', () => { styled = styleReady = true; applyBase(); applyDepth(); draw(); drawPins(); const at = document.querySelector('#map .maplibregl-ctrl-attrib'); if (at) at.classList.remove('maplibregl-compact-show'); });
  map.on('error', () => { if (!styled && !fellBack) { fellBack = true; map.setStyle('https://tiles.openfreemap.org/styles/liberty'); } });
  map.on('moveend', layout);
  map.on('click', e => onMapClick(e));
@@ -201,19 +201,39 @@ function initMap(){
 // Satellite layer: Sentinel-2 cloudless 2016 (CC BY 4.0, commercial use allowed; newer years are not). About 10 m per pixel.
 const SAT = { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14,
  attribution: '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)' };
-const mv = Object.assign({ base: 'map', show: 'bite' }, store.get('fz_map') || {});
+const mv = Object.assign({ base: 'map', show: 'bite', depth: false }, store.get('fz_map') || {});
 const lblPaint = {}; let styleReady = false;
 function applyBase(){
  const sat = mv.base == 'sat';
  document.querySelectorAll('#mBase button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b == mv.base));
  if (!map || !styleReady) return; // runs again when the map has loaded
- const L = map.getStyle().layers, sym = L.filter(l => l.type == 'symbol' && l.layout && l.layout['text-field']);
- if (sat && !map.getLayer('fz-sat')) { if (!map.getSource('fz-sat')) map.addSource('fz-sat', SAT); const first = L.find(l => l.type == 'symbol'); map.addLayer({ id: 'fz-sat', type: 'raster', source: 'fz-sat', paint: { 'raster-brightness-max': 1, 'raster-saturation': .1, 'raster-contrast': .08 } }, first && first.id); }
+ const L = map.getStyle().layers, sym = L.filter(l => l.type == 'symbol' && l.layout && l.layout['text-field'] && !l.id.startsWith('fz-'));
+ if (sat && !map.getLayer('fz-sat')) { if (!map.getSource('fz-sat')) map.addSource('fz-sat', SAT); const first = L.find(l => l.id == 'fz-depth-fill') || L.find(l => l.type == 'symbol'); map.addLayer({ id: 'fz-sat', type: 'raster', source: 'fz-sat', paint: { 'raster-brightness-max': 1, 'raster-saturation': .1, 'raster-contrast': .08 } }, first && first.id); }
  if (!sat && map.getLayer('fz-sat')) { map.removeLayer('fz-sat'); map.removeSource('fz-sat'); }
  // labels need more contrast on top of photos
  for (const l of sym) { if (!lblPaint[l.id]) lblPaint[l.id] = ['text-color', 'text-halo-color', 'text-halo-width'].map(k => [k, map.getPaintProperty(l.id, k)]);
   const p = sat ? [['text-color', '#ffffff'], ['text-halo-color', '#0b1a26'], ['text-halo-width', 1.4]] : lblPaint[l.id]; for (const [k, v] of p) map.setPaintProperty(l.id, k, v); }
 }
+// Depth zones and contour lines from the GEBCO 2026 grid (depth.json, about 340 KB compressed, fetched only when switched on).
+const DEPTH = [[0, 5, '#a6f4ea'], [5, 10, '#8be8ee'], [10, 20, '#82def0'], [20, 30, '#58c8ec'], [30, 50, '#35ade3'], [50, 100, '#2390d4'], [100, 200, '#1f74c0'], [200, 500, '#215aa6'], [500, 1000, '#21458a'], [1000, 2000, '#1d346e'], [2000, 3000, '#182755'], [3000, 6000, '#121c3f']];
+const depthTxt = (a, b) => a >= 3000 ? 'more than 3000 m' : a + '–' + b + ' m';
+$('dRamp').innerHTML = DEPTH.filter(d => [0, 10, 30, 100, 500, 2000].includes(d[0])).map(d => `<span style="background:${d[2]};color:${d[0] < 100 ? '#05202b' : '#fff'}">${d[0]}${d[0] == 2000 ? '+' : ''}</span>`).join('');
+function applyDepth(){
+ $('mDepth').firstElementChild.setAttribute('aria-pressed', !!mv.depth); $('lgDepth').hidden = !mv.depth;
+ if (!map || !styleReady) return;
+ const ids = ['fz-depth-fill', 'fz-depth-line', 'fz-depth-label'];
+ if (!mv.depth) { ids.forEach(i => { if (map.getLayer(i)) map.removeLayer(i); }); if (map.getSource('fz-depth')) map.removeSource('fz-depth'); return; }
+ if (map.getLayer(ids[0])) return;
+ map.addSource('fz-depth', { type: 'geojson', data: new URL('depth.json', location.href.split('#')[0]).href, tolerance: .25, attribution: '<a href="https://www.gebco.net" target="_blank" rel="noopener">GEBCO 2026 Grid</a> (not for navigation)' });
+ const before = (map.getStyle().layers.find(l => l.type == 'symbol') || {}).id, step = i => ['step', ['get', 'a'], DEPTH[0][i], ...DEPTH.slice(1).flatMap(d => [d[0], d[i]])];
+ map.addLayer({ id: ids[0], type: 'fill', source: 'fz-depth', filter: ['has', 'a'], paint: { 'fill-color': step(2), 'fill-opacity': ['step', ['get', 'a'], .72, 1000, .62, 2000, .5, 3000, .38], 'fill-antialias': false } }, before);
+ map.addLayer({ id: ids[1], type: 'line', source: 'fz-depth', filter: ['has', 'd'], paint: { 'line-color': '#eafcff', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, .15, 10, .5], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, .4, 12, 1.2] } }, before);
+ map.addLayer({ id: ids[2], type: 'symbol', source: 'fz-depth', minzoom: 8.5, filter: ['has', 'd'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['concat', ['to-string', ['get', 'd']], ' m'], 'text-font': ['Noto Sans Regular'], 'text-size': 11 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#0b2a44', 'text-halo-width': 1.3 } });
+}
+function depthPop(e){ if (!mv.depth || !map.getLayer('fz-depth-fill')) return; const f = map.queryRenderedFeatures(e.point, { layers: ['fz-depth-fill'] })[0]; if (!f) return;
+ const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${depthTxt(f.properties.a, f.properties.b)} deep</b><span style="margin-bottom:0">Rough estimate. Not for navigation.</span>`;
+ if (popup) popup.remove(); popup = new maplibregl.Popup({ offset: 6, maxWidth: '240px' }).setLngLat(e.lngLat).setDOMContent(box).addTo(map); }
+$('mDepth').addEventListener('click', e => { if (!e.target.closest('button')) return; mv.depth = !mv.depth; store.set('fz_map', mv); if (!mv.depth && popup) popup.remove(); applyDepth(); });
 // Catches per spot. Catches with a hidden spot are never counted on the map.
 const NEW_MS = 7 * 864e5;
 function catchStats(){ const o = {}; for (const c of catches) { if (c.hide_spot || !byId(c.spot)) continue; const q = o[c.spot] || (o[c.spot] = { n: 0, fresh: false, list: [] }); q.n++; if (q.list.length < 3) q.list.push(c); const age = Date.now() - new Date(c.caught_at).getTime(); if (age >= 0 && age < NEW_MS) q.fresh = true; } return o; }
@@ -405,7 +425,7 @@ function drawPins(){ if (!map) return; pinMarkers.forEach(m => m.remove()); pinM
  for (const p of pins) { const el = document.createElement('div'); el.className = 'pinmk'; el.title = p.name; el.addEventListener('click', ev => { ev.stopPropagation(); const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${esc(p.name)}</b><span>${esc(p.note || 'Private pin')}</span>`; if (popup) popup.remove(); popup = new maplibregl.Popup({ offset: 14 }).setLngLat([p.lon, p.lat]).setDOMContent(box).addTo(map); });
   pinMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map)); } }
 function setPinMode(on){ pinMode = on; $('map').classList.toggle('pinning', on); $('pinBtn').textContent = on ? 'Cancel' : '+ Add private pin'; $('pinHint').textContent = on ? 'Tap the map where you want the pin.' : 'Only you can see your pins.'; if (!on) { $('pinF').hidden = true; pinDraft = null; } }
-function onMapClick(e){ if (!pinMode) return; pinDraft = { lat: +e.lngLat.lat.toFixed(5), lon: +e.lngLat.lng.toFixed(5) }; $('pinF').hidden = false; $('pinHint').textContent = 'Pin at ' + pinDraft.lat + ', ' + pinDraft.lon + '. Name it and save.'; $('pName').focus(); }
+function onMapClick(e){ if (!pinMode) { depthPop(e); return; } pinDraft = { lat: +e.lngLat.lat.toFixed(5), lon: +e.lngLat.lng.toFixed(5) }; $('pinF').hidden = false; $('pinHint').textContent = 'Pin at ' + pinDraft.lat + ', ' + pinDraft.lon + '. Name it and save.'; $('pName').focus(); }
 $('pinBtn').addEventListener('click', () => setPinMode(!pinMode));
 $('pCancel').addEventListener('click', () => setPinMode(false));
 $('pinHere').addEventListener('click', () => { if (!navigator.geolocation) { $('pinHint').textContent = 'This browser cannot share your location.'; return; } $('pinHint').textContent = 'Finding your location…';
@@ -416,7 +436,7 @@ $('pinF').addEventListener('submit', async e => { e.preventDefault(); if (!sb ||
 
 // ---------- start ----------
 WX = store.get(CACHE_KEY);
-applyBase(); setShow();
+applyBase(); applyDepth(); setShow();
 draw(); route(); ensureWX(); initSB();
 setInterval(() => { ensureWX(); draw(); }, 5 * 60e3);
 addEventListener('online', () => ensureWX());
