@@ -278,6 +278,10 @@ const photoUrl = p => p && sb ? sb.storage.from('catch-photos').getPublicUrl(p).
 const nm = id => names[id] || 'Angler';
 const spotName = c => c.hide_spot ? 'Sri Lanka' : ((byId(c.spot) || { n: 'Unknown spot' }).n);
 
+// PREVIEW BRANCH ONLY: sample catches, no database. Never merge this commit.
+function demo(){ const mk = (spot, species, kg, d) => ({ id: 'd' + Math.random(), user_id: 'demo', spot, species, kg, caught_at: new Date(Date.now() - d * 864e5).toISOString(), hide_spot: false, note: 'Sample catch for the preview' });
+ catches = [mk('colharbour','Barramundi (koral)',4.2,1), mk('colharbour','Giant trevally (GT)',11,20), mk('colharbour','Queenfish',2.5,40), mk('negombo','Giant trevally (GT)',8,3), mk('negombo','Barracuda',3,30), mk('bolgoda','Mangrove jack',1.5,60), mk('lavinia','Queenfish',2,90), { ...mk('crow','Barramundi (koral)',5,1), hide_spot: true }];
+ names.demo = 'Sample angler'; cLoaded = true; document.body.insertAdjacentHTML('afterbegin', '<p style="margin:0;padding:8px 12px;background:#ff6b1a;color:#1a0800;font:700 13px Inter,sans-serif;text-align:center">Preview: the catches are samples, not real</p>'); renderAll(); }
 async function initSB(){
  $('cSp').innerHTML = SPECIES.map(x => `<option>${esc(x)}</option>`).join('');
  $('cSpot').innerHTML = SPOTS.map(x => `<option value="${x.id}">${esc(x.n)}</option>`).join('');
@@ -404,9 +408,9 @@ $('pinF').addEventListener('submit', async e => { e.preventDefault(); if (!sb ||
 // ---------- start ----------
 WX = store.get(CACHE_KEY);
 applyBase(); setShow();
-draw(); route(); ensureWX(); initSB();
+draw(); route(); ensureWX(); $('cSpot').innerHTML = SPOTS.map(x => `<option value="${x.id}">${esc(x.n)}</option>`).join(''); demo();
 setInterval(() => { ensureWX(); draw(); }, 5 * 60e3);
 addEventListener('online', () => ensureWX());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensureWX(); draw(); } });
-if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); }
+if (false) { const had = !!navigator.serviceWorker.controller; let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); }
 })();
