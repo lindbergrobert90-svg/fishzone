@@ -214,7 +214,7 @@ function applyBase(){
  for (const l of sym) { if (!lblPaint[l.id]) lblPaint[l.id] = ['text-color', 'text-halo-color', 'text-halo-width'].map(k => [k, map.getPaintProperty(l.id, k)]);
   const p = sat ? [['text-color', '#ffffff'], ['text-halo-color', '#0b1a26'], ['text-halo-width', 1.4]] : lblPaint[l.id]; for (const [k, v] of p) map.setPaintProperty(l.id, k, v); }
 }
-// Depth zones and contour lines from the GEBCO 2026 grid (depth.json, about 340 KB compressed, fetched only when switched on).
+// Depth zones and contour lines from the GEBCO 2026 grid (depth.json, about 598 KB compressed, fetched only when switched on).
 const DEPTH = [[0, 5, '#a6f4ea'], [5, 10, '#8be8ee'], [10, 20, '#82def0'], [20, 30, '#58c8ec'], [30, 50, '#35ade3'], [50, 100, '#2390d4'], [100, 200, '#1f74c0'], [200, 500, '#215aa6'], [500, 1000, '#21458a'], [1000, 2000, '#1d346e'], [2000, 3000, '#182755'], [3000, 6000, '#121c3f']];
 const depthTxt = (a, b) => a >= 3000 ? 'more than 3000 m' : a + '–' + b + ' m';
 $('dRamp').innerHTML = DEPTH.filter(d => [0, 10, 30, 100, 500, 2000].includes(d[0])).map(d => `<span style="background:${d[2]};color:${d[0] < 100 ? '#05202b' : '#fff'}">${d[0]}${d[0] == 2000 ? '+' : ''}</span>`).join('');
@@ -225,10 +225,11 @@ function applyDepth(){
  if (!mv.depth) { ids.forEach(i => { if (map.getLayer(i)) map.removeLayer(i); }); if (map.getSource('fz-depth')) map.removeSource('fz-depth'); return; }
  if (map.getLayer(ids[0])) return;
  map.addSource('fz-depth', { type: 'geojson', data: new URL('depth.json', location.href.split('#')[0]).href, tolerance: .25, attribution: '<a href="https://www.gebco.net" target="_blank" rel="noopener">GEBCO 2026 Grid</a> (not for navigation)' });
+ // The data is coarse, so the colour fades when zoomed in further than it can support (it would otherwise hide new land such as Port City).
  const before = (map.getStyle().layers.find(l => l.type == 'symbol') || {}).id, step = i => ['step', ['get', 'a'], DEPTH[0][i], ...DEPTH.slice(1).flatMap(d => [d[0], d[i]])];
- map.addLayer({ id: ids[0], type: 'fill', source: 'fz-depth', filter: ['has', 'a'], paint: { 'fill-color': step(2), 'fill-opacity': ['step', ['get', 'a'], .72, 1000, .62, 2000, .5, 3000, .38], 'fill-antialias': false } }, before);
+ map.addLayer({ id: ids[0], type: 'fill', source: 'fz-depth', filter: ['has', 'a'], paint: { 'fill-color': step(2), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, ['step', ['get', 'a'], .72, 1000, .62, 2000, .5, 3000, .38], 14, .22], 'fill-antialias': false } }, before);
  map.addLayer({ id: ids[1], type: 'line', source: 'fz-depth', filter: ['has', 'd'], paint: { 'line-color': '#eafcff', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, .15, 10, .5], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, .4, 12, 1.2] } }, before);
- map.addLayer({ id: ids[2], type: 'symbol', source: 'fz-depth', minzoom: 8.5, filter: ['has', 'd'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['concat', ['to-string', ['get', 'd']], ' m'], 'text-font': ['Noto Sans Regular'], 'text-size': 11 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#0b2a44', 'text-halo-width': 1.3 } });
+ map.addLayer({ id: ids[2], type: 'symbol', source: 'fz-depth', minzoom: 8.5, filter: ['has', 'd'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['concat', ['to-string', ['get', 'd']], ' m'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-max-angle': 22, 'text-padding': 6 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#0b2a44', 'text-halo-width': 1.3 } });
 }
 function depthPop(e){ if (!mv.depth || !map.getLayer('fz-depth-fill')) return; const f = map.queryRenderedFeatures(e.point, { layers: ['fz-depth-fill'] })[0]; if (!f) return;
  const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${depthTxt(f.properties.a, f.properties.b)} deep</b><span style="margin-bottom:0">Rough estimate. Not for navigation.</span>`;
