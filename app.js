@@ -299,6 +299,14 @@ const photoUrl = p => p && sb ? sb.storage.from('catch-photos').getPublicUrl(p).
 const nm = id => names[id] || 'Angler';
 const spotName = c => c.hide_spot ? 'Sri Lanka' : ((byId(c.spot) || { n: 'Unknown spot' }).n);
 
+// PREVIEW BRANCH ONLY: sample catches, nothing is saved. Never merge this commit.
+function demo(){ const mk = (spot, species, kg, d, depth_m, hide_spot) => ({ id: 'd' + Math.random(), user_id: 'demo', spot, species, kg, depth_m, caught_at: new Date(Date.now() - d * 864e5).toISOString(), hide_spot: !!hide_spot, method: 'Jigging', note: 'Sample catch for the preview' });
+ catches = [mk('colharbour','Barramundi (koral)',4.2,1,8), mk('negombo','Giant trevally (GT)',8,3,24.5), mk('crow','Snapper',2,5,null,true)]; names.demo = 'Sample angler'; cLoaded = true;
+ document.body.insertAdjacentHTML('afterbegin', '<p style="margin:0;padding:8px 12px;background:#ff6b1a;color:#1a0800;font:700 13px Inter,sans-serif;text-align:center">Preview: sample catches. Nothing you type here is saved.</p>');
+ $('cSp').innerHTML = SPECIES.map(x => `<option>${esc(x)}</option>`).join(''); $('cSpot').innerHTML = SPOTS.map(x => `<option value="${x.id}">${esc(x.n)}</option>`).join('');
+ document.querySelectorAll('[data-acct]').forEach(el => { el.innerHTML = '<p class="note" style="margin:0">Sign-in is off in this preview.</p>'; }); $('cf').hidden = false;
+ $('cf').addEventListener('submit', e => { e.preventDefault(); const kg = parseFloat($('cKg').value), de = parseFloat($('cDe').value), c = mk($('cSpot').value, $('cSp').value, kg > 0 ? kg : null, 0, de > 0 ? de : null, $('cHide').checked); c.method = $('cMe').value; c.note = $('cNote').value; catches.unshift(c); renderAll(); location.hash = 'community'; });
+ renderAll(); }
 async function initSB(){
  $('cSp').innerHTML = SPECIES.map(x => `<option>${esc(x)}</option>`).join('');
  $('cSpot').innerHTML = SPOTS.map(x => `<option value="${x.id}">${esc(x.n)}</option>`).join('');
@@ -438,9 +446,9 @@ $('pinF').addEventListener('submit', async e => { e.preventDefault(); if (!sb ||
 // ---------- start ----------
 WX = store.get(CACHE_KEY);
 applyBase(); applyDepth(); setShow();
-draw(); route(); ensureWX(); initSB();
+draw(); route(); ensureWX(); demo();
 setInterval(() => { ensureWX(); draw(); }, 5 * 60e3);
 addEventListener('online', () => ensureWX());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensureWX(); draw(); } });
-if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); }
+if (false) { const had = !!navigator.serviceWorker.controller; let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); }
 })();
