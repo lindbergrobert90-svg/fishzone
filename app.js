@@ -271,7 +271,7 @@ $('rank').addEventListener('click', e => { const b = e.target.closest('button');
 // ---------- phase 3: sign-in, catches, log, community, private pins (Supabase) ----------
 const SPECIES = ['Giant trevally (GT)','Bluefin trevally','Other trevally','Barramundi (koral)','Yellowfin tuna','Skipjack tuna','Dogtooth tuna','Sailfish','Marlin','Mahi-mahi','Wahoo','Spanish mackerel','Barracuda','Queenfish','Amberjack','Snapper','Grouper','Mullet','Snakehead','Giant snakehead','Tilapia','Mahseer','Catfish','Rainbow trout','Threadfin','Mangrove jack','Other'];
 const CFG = window.FZ_CONFIG || {};
-let sb = null, user = null, profile = null, catches = [], names = {}, pins = [], pinMarkers = [], pinMode = false, pinDraft = null, photoBlob = null, cLoaded = false, fil = 'all';
+let sb = null, user = null, profile = null, catches = [], names = {}, pins = [], pinMarkers = [], pinMode = false, pinDraft = null, photoBlob = null, cLoaded = undefined, fil = 'all';
 const REDIRECT = location.origin + location.pathname;
 const ago = t => { const m = Math.round((Date.now() - new Date(t).getTime()) / 6e4); return m < 60 ? Math.max(1, m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
 const photoUrl = p => p && sb ? sb.storage.from('catch-photos').getPublicUrl(p).data.publicUrl : '';
