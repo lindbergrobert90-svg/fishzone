@@ -336,10 +336,11 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
    <label>Spot<select id="cSpot"></select></label>
    <label>Weight (kg)<input id="cKg" type="number" min="0" max="1000" step="0.1" inputmode="decimal" placeholder="e.g. 12.5"></label>
    <label>Length (cm)<input id="cCm" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="optional"></label>
+   <label>Water depth (m)<input id="cDe" type="number" min="0.1" max="3000" step="0.1" inputmode="decimal" placeholder="optional, e.g. 24"></label>
    <label>Method<select id="cMe"><option>Popping</option><option>Jigging</option><option>Spinning</option><option>Trolling</option><option>Bait</option><option>Fly</option><option>Other</option></select></label>
    <label>Water<select id="cWa"><option>Clear</option><option>Slightly murky</option><option>Murky</option></select></label>
    <label style="grid-column:1/-1">Note<textarea id="cNote" maxlength="400" placeholder="Lure, tide, what worked…"></textarea></label>
-   <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="cHide"> Keep the spot secret (show "Sri Lanka" only)</label>
+   <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="cHide"> Keep the spot and depth secret (show "Sri Lanka" only)</label>
   </div>
   <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="cSave" type="submit">Save catch</button></div>
   <div class="msg" id="cMsg" role="status"></div>

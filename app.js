@@ -275,7 +275,7 @@ function layout(){
 }
 function openPop(id){ const x = byId(id), v = markers[id] ? markers[id].getElement().dataset.v : '';
  const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${esc(x.n)}</b><span>${esc(x.r)} · bite index ${esc(v)}</span>`; const q = catchStats()[id];
- if (q) box.innerHTML += '<ul>' + q.list.map(c => `<li>${esc(c.species)}${c.kg ? ' · ' + esc(+c.kg) + ' kg' : ''} · ${ago(c.caught_at)}</li>`).join('') + '</ul>';
+ if (q) box.innerHTML += '<ul>' + q.list.map(c => `<li>${esc(c.species)}${c.kg ? ' · ' + esc(+c.kg) + ' kg' : ''}${c.depth_m ? ' · ' + esc(+c.depth_m) + ' m deep' : ''} · ${ago(c.caught_at)}</li>`).join('') + '</ul>';
  const bt = document.createElement('button'), ct = mv.show == 'catch'; bt.textContent = ct ? 'See catches' : 'Open forecast'; bt.addEventListener('click', () => { if (ct) { goSpot(id, 'community'); document.querySelector('#fil [data-f=spot]').click(); } else goSpot(id, 'home'); }); box.appendChild(bt);
  if (popup) popup.remove(); popup = new maplibregl.Popup({ offset: 22, maxWidth: '260px' }).setLngLat([x.lon, x.lat]).setDOMContent(box).addTo(map); }
 
@@ -356,7 +356,7 @@ async function loadMine(){
   if (!profile) { const { data: p } = await sb.from('profiles').select('id,display_name').eq('id', user.id).maybeSingle(); if (p) { profile = p; names[p.id] = p.display_name; renderAcct(); } } }
  drawPins(); renderAll();
 }
-const card = (c, own) => `<article class="card cc">${c.photo_path ? `<div class="img" style="background-image:url('${esc(photoUrl(c.photo_path))}')"></div>` : ''}<div class="b"><h3>${esc(c.species)}${c.kg ? ' · ' + esc(+c.kg) + ' kg' : ''}${c.cm ? ' · ' + esc(c.cm) + ' cm' : ''}</h3><div class="meta">${esc(spotName(c))}${c.method ? ' · ' + esc(c.method) : ''}${c.water ? ' · ' + esc(c.water.toLowerCase()) + ' water' : ''}</div>${c.note ? `<div class="nt">${esc(c.note)}</div>` : ''}<div class="ft"><span>${esc(nm(c.user_id))} · ${ago(c.caught_at)}</span><span>${own ? `<button class="lnk" data-del="${esc(c.id)}">Delete</button>` : user ? `<button class="lnk" data-rep="${esc(c.id)}">Report</button>` : ''}</span></div></div></article>`;
+const card = (c, own) => `<article class="card cc">${c.photo_path ? `<div class="img" style="background-image:url('${esc(photoUrl(c.photo_path))}')"></div>` : ''}<div class="b"><h3>${esc(c.species)}${c.kg ? ' · ' + esc(+c.kg) + ' kg' : ''}${c.cm ? ' · ' + esc(c.cm) + ' cm' : ''}</h3><div class="meta">${esc(spotName(c))}${c.method ? ' · ' + esc(c.method) : ''}${c.water ? ' · ' + esc(c.water.toLowerCase()) + ' water' : ''}${c.depth_m ? ' · ' + esc(+c.depth_m) + ' m deep' : ''}</div>${c.note ? `<div class="nt">${esc(c.note)}</div>` : ''}<div class="ft"><span>${esc(nm(c.user_id))} · ${ago(c.caught_at)}</span><span>${own ? `<button class="lnk" data-del="${esc(c.id)}">Delete</button>` : user ? `<button class="lnk" data-rep="${esc(c.id)}">Report</button>` : ''}</span></div></div></article>`;
 function renderAll(){
  // feed
  const fe = $('feed');
@@ -404,8 +404,8 @@ $('cAI').addEventListener('click', async () => { if (!sb || !photoBlob) return; 
 $('cf').addEventListener('submit', async e => { e.preventDefault(); if (!sb || !user) return; const btn = $('cSave'); btn.disabled = true; $('cMsg').textContent = 'Saving…';
  try { let photo_path = null;
   if (photoBlob) { $('cMsg').textContent = 'Uploading photo…'; const path = user.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg'; const { error } = await sb.storage.from('catch-photos').upload(path, photoBlob, { contentType: 'image/jpeg' }); if (error) throw error; photo_path = path; }
-  const kg = parseFloat($('cKg').value), cm = parseInt($('cCm').value);
-  const { error } = await sb.from('catches').insert({ spot: $('cSpot').value, species: $('cSp').value, kg: isFinite(kg) ? Math.round(kg * 10) / 10 : null, cm: isFinite(cm) ? cm : null, method: $('cMe').value, water: $('cWa').value, note: $('cNote').value.trim().slice(0, 400) || null, photo_path, hide_spot: $('cHide').checked });
+  const kg = parseFloat($('cKg').value), cm = parseInt($('cCm').value), de = Math.round(parseFloat($('cDe').value) * 10) / 10;
+  const { error } = await sb.from('catches').insert({ spot: $('cSpot').value, species: $('cSp').value, kg: isFinite(kg) ? Math.round(kg * 10) / 10 : null, cm: isFinite(cm) ? cm : null, ...(de > 0 ? { depth_m: de } : {}), method: $('cMe').value, water: $('cWa').value, note: $('cNote').value.trim().slice(0, 400) || null, photo_path, hide_spot: $('cHide').checked });
   if (error) throw error;
   $('cf').reset(); photoBlob = null; $('cPrev').hidden = true; $('cAI').hidden = true; $('cAIo').textContent = ''; $('cPhN').textContent = 'Optional. Resized and stripped of location before upload.'; $('cSpot').value = st.spot;
   $('cMsg').textContent = 'Saved.'; await loadFeed(); location.hash = 'community';
