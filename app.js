@@ -37,27 +37,47 @@ function tideOf(s){
  const T = { src, at, ex, slope, flow: t => { const c = slope(t); if (c == null) return null; let m = .02; for (let k = -12; k <= 12; k++) { const q = slope(t + k); if (q != null) m = Math.max(m, Math.abs(q)); } return Math.min(1, Math.abs(c) / m); } };
  tideMemo.set(src.id, { at: WX.at, T }); return T; }
 const hm = t => fmt(t % 24);
+let tdUI = null, tdSel = null, tdDay = ''; // tdSel: hour picked by dragging, null = follow the clock
 function drawTide(s, ctx){
  const card = $('tideCard'), T = tideOf(s); card.hidden = s.k == 'lake'; if (card.hidden) return;
  const day = hoursOf(ctx.day + 'T00:00'), now = day + ctx.h, lag = s.k == 'lagoon';
  $('tdNote').textContent = lag && T ? 'Open coast near ' + T.src.n + '. Inside the lagoon the tide is usually later and weaker, so treat this as less reliable.' : T ? 'Model forecast, not a live gauge. Not for navigation.' : '';
  const next = T && T.ex.find(e => e.t > now);
- if (!next) { $('tdNow').textContent = loading || (!WX && !wxErr) ? 'Loading tide…' : 'Tide forecast not available'; $('tdSub').textContent = ''; $('tdSvg').innerHTML = ''; $('tdDays').innerHTML = ''; return; }
- const f = T.flow(now), left = next.t - now;
- $('tdNow').textContent = f != null && f < .3 ? (next.hi ? 'Rising slowly' : 'Falling slowly') : next.hi ? 'Rising' : 'Falling';
- const rest = Math.max(1, Math.round(left * 60)), dur = rest >= 60 ? Math.floor(rest / 60) + ' h ' + rest % 60 + ' min' : rest + ' min';
- $('tdSub').textContent = (next.hi ? 'High' : 'Low') + ' tide at ' + hm(next.t) + ', in ' + dur + (f == null ? '' : f > .6 ? '. Water is moving well.' : f < .3 ? '. Near slack water.' : '. Some movement.');
+ if (!next) { tdUI = null; $('tdBack').hidden = true; $('tdNow').textContent = loading || (!WX && !wxErr) ? 'Loading tide…' : 'Tide forecast not available'; $('tdSub').textContent = ''; $('tdSvg').innerHTML = ''; $('tdDays').innerHTML = ''; return; }
  // today's curve
  const W = 340, H = 120, P = []; for (let h = 0; h <= 24; h += .25) { const v = T.at(day + h); if (v != null) P.push([h, v]); }
  const lo = Math.min(...P.map(p => p[1])), hi = Math.max(...P.map(p => p[1])), X = h => 8 + h / 24 * (W - 16), Y = v => 80 - (v - lo) / Math.max(.05, hi - lo) * 54;
- const line = P.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''), today = T.ex.filter(e => e.t >= day && e.t < day + 24), cur = T.at(now);
+ const line = P.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''), today = T.ex.filter(e => e.t >= day && e.t < day + 24);
  $('tdSvg').innerHTML = `<path d="${line}L${X(P[P.length - 1][0]).toFixed(1)} 100L${X(P[0][0]).toFixed(1)} 100Z" fill="#45e3c2" opacity=".14"/><path d="${line}" fill="none" stroke="#45e3c2" stroke-width="2.5" stroke-linejoin="round"/>` +
   today.map(e => { const x = X(e.t - day); return `<text x="${Math.max(18, Math.min(W - 18, x)).toFixed(1)}" y="${(e.hi ? Y(e.v) - 9 : Y(e.v) + 17).toFixed(1)}" text-anchor="middle" fill="#eaf4f8" font-size="12" font-weight="600">${hm(e.t)}</text>`; }).join('') +
-  (cur != null ? `<line x1="${X(ctx.h).toFixed(1)}" x2="${X(ctx.h).toFixed(1)}" y1="14" y2="100" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/><circle cx="${X(ctx.h).toFixed(1)}" cy="${Y(cur).toFixed(1)}" r="5.5" fill="#fff" stroke="#0b1a26" stroke-width="2"/>` : '') +
+  '<g id="tdCur"><line y1="-3" y2="100" stroke="#fff" stroke-opacity=".5" stroke-dasharray="3 3"/><circle r="7" fill="#fff" stroke="#0b1a26" stroke-width="2"/><rect y="-22" width="50" height="19" rx="9.5" fill="#45e3c2"/><text y="-8" text-anchor="middle" fill="#05261f" font-size="12.5" font-weight="700"></text></g>' +
   [0, 6, 12, 18, 24].map(h => `<text x="${X(h)}" y="117" text-anchor="${h == 0 ? 'start' : h == 24 ? 'end' : 'middle'}" fill="#8fa4b3" font-size="11">${String(h % 24).padStart(2, '0')}</text>`).join('');
- $('tdSvg').setAttribute('aria-label', 'Tide today: ' + today.map(e => (e.hi ? 'high ' : 'low ') + hm(e.t)).join(', '));
+ $('tdSvg').setAttribute('aria-label', 'Tide today: ' + today.map(e => (e.hi ? 'high ' : 'low ') + hm(e.t)).join(', ') + '. Drag or use the arrow keys to change the time.');
+ if (tdDay != ctx.day) { tdDay = ctx.day; tdSel = null; }
+ tdUI = { T, day, now: ctx.h, X, Y, W }; tideCursor();
  $('tdDays').innerHTML = [0, 1, 2].map(k => { const d = day + k * 24, E = T.ex.filter(e => e.t >= d && e.t < d + 24); if (!E.length) return ''; const nm = k == 0 ? 'Today' : k == 1 ? 'Tomorrow' : new Date(d * 36e5).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); const g = w => E.filter(e => e.hi == w).map(e => hm(e.t)).join(' · ') || '–'; return `<tr><td>${nm}</td><td>${g(true)}</td><td>${g(false)}</td></tr>`; }).join('');
 }
+
+// Moves the line, the clock on it and the text to the picked time (or to now).
+function tideCursor(){
+ if (!tdUI) return; const { T, day, X, Y, W } = tdUI, h = tdSel == null ? tdUI.now : tdSel, t = day + h, v = T.at(t), g = $('tdCur'), next = T.ex.find(e => e.t > t);
+ g.style.display = v == null ? 'none' : ''; if (v == null) return;
+ const x = X(h), bx = Math.max(26, Math.min(W - 26, x)), [ln, dot, box, txt] = g.children, clock = h >= 24 ? '24:00' : fmt(h);
+ ln.setAttribute('x1', x); ln.setAttribute('x2', x); dot.setAttribute('cx', x); dot.setAttribute('cy', Y(v)); box.setAttribute('x', bx - 25); txt.setAttribute('x', bx); txt.textContent = clock;
+ const f = T.flow(t), up = next ? next.hi : T.slope(t) > 0, sl = f != null && f < .3, flow = f == null ? '' : f > .6 ? 'Water is moving well.' : sl ? 'Near slack water.' : 'Some movement.';
+ const word = (up ? 'Rising' : 'Falling') + (sl ? ' slowly' : ''); $('tdNow').textContent = (tdSel == null ? '' : clock + ' · ') + word;
+ let sub = flow; if (next) { const m = Math.max(1, Math.round((next.t - t) * 60)), dur = m >= 60 ? Math.floor(m / 60) + ' h ' + m % 60 + ' min' : m + ' min'; sub = (next.hi ? 'High' : 'Low') + ' tide at ' + hm(next.t) + (tdSel == null ? ', in ' + dur : ', ' + dur + ' later') + '. ' + flow; }
+ $('tdSub').textContent = sub; $('tdBack').hidden = tdSel == null;
+ const s = $('tdSvg'); s.setAttribute('aria-valuenow', Math.round(h * 60)); s.setAttribute('aria-valuetext', clock + ', ' + word);
+}
+{ const s = $('tdSvg'); let drag = false;
+ const pick = h => { tdSel = Math.max(0, Math.min(24, Math.round(h * 12) / 12)); tideCursor(); }; // steps of 5 minutes
+ const move = e => { const r = s.getBoundingClientRect(); pick(((e.clientX - r.left) / r.width * 340 - 8) / 324 * 24); };
+ s.addEventListener('pointerdown', e => { if (!tdUI || e.button) return; drag = true; try { s.setPointerCapture(e.pointerId); } catch (x) {} move(e); });
+ s.addEventListener('pointermove', e => { if (drag && tdUI) move(e); });
+ ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => s.addEventListener(n, () => { drag = false; }));
+ s.addEventListener('keydown', e => { if (!tdUI) return; const c = tdSel == null ? tdUI.now : tdSel, d = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25, PageUp: 1, PageDown: -1 }[e.key]; if (d) { e.preventDefault(); pick(c + d); } else if (e.key == 'Home' || e.key == 'End') { e.preventDefault(); pick(e.key == 'Home' ? 0 : 24); } else if (e.key == 'Escape') { tdSel = null; tideCursor(); } });
+ $('tdBack').addEventListener('click', () => { tdSel = null; tideCursor(); }); }
 
 // ---------- live weather ----------
 let WX = null, wxErr = null, loading = false;
