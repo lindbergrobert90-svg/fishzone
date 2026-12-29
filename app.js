@@ -202,14 +202,17 @@ function initMap(){
 const SAT = { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14,
  attribution: '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)' };
 const mv = Object.assign({ base: 'map', show: 'bite', depth: false }, store.get('fz_map') || {});
-const lblPaint = {}; let styleReady = false;
+const lblPaint = {}, hidden = {}; let styleReady = false;
 function applyBase(){
  const sat = mv.base == 'sat';
  document.querySelectorAll('#mBase button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b == mv.base));
  if (!map || !styleReady) return; // runs again when the map has loaded
  const L = map.getStyle().layers, sym = L.filter(l => l.type == 'symbol' && l.layout && l.layout['text-field'] && !l.id.startsWith('fz-'));
- if (sat && !map.getLayer('fz-sat')) { if (!map.getSource('fz-sat')) map.addSource('fz-sat', SAT); const first = L.find(l => l.id == 'fz-depth-fill') || L.find(l => l.type == 'symbol'); map.addLayer({ id: 'fz-sat', type: 'raster', source: 'fz-sat', paint: { 'raster-brightness-max': 1, 'raster-saturation': .1, 'raster-contrast': .08 } }, first && first.id); }
+ if (sat && !map.getLayer('fz-sat')) { if (!map.getSource('fz-sat')) map.addSource('fz-sat', SAT); const first = L.find(l => l.id == 'fz-depth-tiles') || L.find(l => l.type == 'symbol'); map.addLayer({ id: 'fz-sat', type: 'raster', source: 'fz-sat', paint: { 'raster-brightness-max': 1, 'raster-saturation': .1, 'raster-contrast': .08 } }, first && first.id); }
  if (!sat && map.getLayer('fz-sat')) { map.removeLayer('fz-sat'); map.removeSource('fz-sat'); }
+ // the style draws its thick black roads above the photo: hide them on satellite, keep the names
+ const cut = L.findIndex(l => l.type == 'symbol');
+ L.forEach((l, i) => { if (i < cut || l.type == 'symbol' || l.id.startsWith('fz-')) return; if (sat && !(l.id in hidden)) { hidden[l.id] = (l.layout && l.layout.visibility) || 'visible'; map.setLayoutProperty(l.id, 'visibility', 'none'); } else if (!sat && l.id in hidden) { map.setLayoutProperty(l.id, 'visibility', hidden[l.id]); delete hidden[l.id]; } });
  // labels need more contrast on top of photos
  for (const l of sym) { if (!lblPaint[l.id]) lblPaint[l.id] = ['text-color', 'text-halo-color', 'text-halo-width'].map(k => [k, map.getPaintProperty(l.id, k)]);
   const p = sat ? [['text-color', '#ffffff'], ['text-halo-color', '#0b1a26'], ['text-halo-width', 1.4]] : lblPaint[l.id]; for (const [k, v] of p) map.setPaintProperty(l.id, k, v); }
@@ -221,18 +224,22 @@ $('dRamp').innerHTML = DEPTH.filter(d => [0, 10, 30, 100, 500, 2000].includes(d[
 function applyDepth(){
  $('mDepth').firstElementChild.setAttribute('aria-pressed', !!mv.depth); $('lgDepth').hidden = !mv.depth;
  if (!map || !styleReady) return;
- const ids = ['fz-depth-fill', 'fz-depth-line', 'fz-depth-label'];
- if (!mv.depth) { ids.forEach(i => { if (map.getLayer(i)) map.removeLayer(i); }); if (map.getSource('fz-depth')) map.removeSource('fz-depth'); return; }
+ const ids = ['fz-depth-tiles', 'fz-depth-label'];
+ if (!mv.depth) { ids.forEach(i => { if (map.getLayer(i)) map.removeLayer(i); if (map.getSource(i)) map.removeSource(i); }); return; }
  if (map.getLayer(ids[0])) return;
- map.addSource('fz-depth', { type: 'geojson', data: new URL('depth.json', location.href.split('#')[0]).href, tolerance: .25, attribution: '<a href="https://www.gebco.net" target="_blank" rel="noopener">GEBCO 2026 Grid</a> (not for navigation)' });
- // The data is coarse, so the colour fades when zoomed in further than it can support (it would otherwise hide new land such as Port City).
- const before = (map.getStyle().layers.find(l => l.type == 'symbol') || {}).id, step = i => ['step', ['get', 'a'], DEPTH[0][i], ...DEPTH.slice(1).flatMap(d => [d[0], d[i]])];
- map.addLayer({ id: ids[0], type: 'fill', source: 'fz-depth', filter: ['has', 'a'], paint: { 'fill-color': step(2), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, ['step', ['get', 'a'], .72, 1000, .62, 2000, .5, 3000, .38], 14, .22], 'fill-antialias': false } }, before);
- map.addLayer({ id: ids[1], type: 'line', source: 'fz-depth', filter: ['has', 'd'], paint: { 'line-color': '#eafcff', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, .15, 10, .5], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, .4, 12, 1.2] } }, before);
- map.addLayer({ id: ids[2], type: 'symbol', source: 'fz-depth', minzoom: 8.5, filter: ['has', 'd'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['concat', ['to-string', ['get', 'd']], ' m'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-max-angle': 22, 'text-padding': 6 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#0b2a44', 'text-halo-width': 1.3 } });
+ if (!depthProto) { depthProto = true; DepthTiles.setColors(DEPTH.map(d => d[2])); maplibregl.addProtocol('fzdepth', DepthTiles.protocol); }
+ const before = (map.getStyle().layers.find(l => l.type == 'symbol') || {}).id;
+ map.addSource(ids[0], { type: 'raster', tiles: ['fzdepth://{z}/{x}/{y}'], tileSize: 256, minzoom: 4, maxzoom: 16, bounds: [78.5, 5, 83, 10.5], attribution: '<a href="https://www.gebco.net" target="_blank" rel="noopener">GEBCO 2026 Grid</a> (not for navigation)' });
+ // The depths are coarse, so the colour gets lighter when zoomed in further than they can support.
+ map.addLayer({ id: ids[0], type: 'raster', source: ids[0], paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, .72, 14, .5], 'raster-fade-duration': 150 } }, before);
+ map.addSource(ids[1], { type: 'geojson', data: new URL('depth.json', location.href.split('#')[0]).href, tolerance: .25 });
+ map.addLayer({ id: ids[1], type: 'symbol', source: ids[1], minzoom: 8.5, filter: ['has', 'd'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['concat', ['to-string', ['get', 'd']], ' m'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-max-angle': 22, 'text-padding': 6 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#0b2a44', 'text-halo-width': 1.3 } });
 }
-function depthPop(e){ if (!mv.depth || !map.getLayer('fz-depth-fill')) return; const f = map.queryRenderedFeatures(e.point, { layers: ['fz-depth-fill'] })[0]; if (!f) return;
- const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = `<b>${depthTxt(f.properties.a, f.properties.b)} deep</b><span style="margin-bottom:0">Rough estimate. Not for navigation.</span>`;
+let depthProto = false;
+async function depthPop(e){ if (!mv.depth || !map.getLayer('fz-depth-tiles')) return;
+ if (!map.queryRenderedFeatures(e.point).some(f => f.sourceLayer == 'water')) return; // land
+ const d = await DepthTiles.at(e.lngLat.lng, e.lngLat.lat).catch(() => null); if (!mv.depth) return;
+ const box = document.createElement('div'); box.className = 'pop'; box.innerHTML = d ? `<b>${depthTxt(d.a, d.b)} deep</b><span style="margin-bottom:0">Rough estimate. Not for navigation.</span>` : '<b>No depth data here</b><span style="margin-bottom:0">The depth map does not cover this water.</span>';
  if (popup) popup.remove(); popup = new maplibregl.Popup({ offset: 6, maxWidth: '240px' }).setLngLat(e.lngLat).setDOMContent(box).addTo(map); }
 $('mDepth').addEventListener('click', e => { if (!e.target.closest('button')) return; mv.depth = !mv.depth; store.set('fz_map', mv); if (!mv.depth && popup) popup.remove(); applyDepth(); });
 // Catches per spot. Catches with a hidden spot are never counted on the map.
