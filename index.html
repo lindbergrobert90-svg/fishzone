@@ -256,7 +256,7 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
 #map.pinning{outline:2px dashed var(--mint);outline-offset:3px}
 .tdsvg{touch-action:pan-y;cursor:ew-resize;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;display:block;width:100%;max-width:560px;margin:12px auto 6px;font-family:Inter,sans-serif}
 .tdsvg:focus{outline:none}.tdsvg:focus-visible{outline:2px solid var(--mint);outline-offset:3px;border-radius:8px}
-.tdhint{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:13px;color:var(--mute)}.tdback{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 13.5px Inter,sans-serif;cursor:pointer}
+.tdhint{font-size:13px;color:var(--mute);text-align:center;margin:4px 0 10px}
 .td{width:100%;border-collapse:collapse;font-size:14.5px}.td th{text-align:left;color:var(--mute);font-weight:500;font-size:13px;padding:6px 0}.td td{padding:9px 0;border-top:1px solid var(--line)}.td td+td{font-weight:600}
 .foot{font-size:12.5px;color:var(--mute);text-align:center;padding:8px 0 16px}
 .err{background:#5a2a1a;border:1px solid #8a4a2a;color:#ffd9c7;border-radius:14px;padding:10px 14px;font-size:14px}
@@ -297,7 +297,7 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
   <div class="chead"><h2>Tide</h2><span class="note">Forecast</span></div>
   <div class="verdict" id="tdNow"></div><div class="vsub" id="tdSub"></div>
   <svg class="tdsvg" id="tdSvg" viewBox="0 -24 340 144" role="slider" tabindex="0" aria-label="Tide today" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="0"></svg>
-  <div class="tdhint"><span>Drag the line to see another time</span><button type="button" class="tdback" id="tdBack" hidden>Back to now</button></div>
+  <p class="tdhint">Hold and drag the line to see another time</p>
   <table class="td"><thead><tr><th>Day</th><th>High</th><th>Low</th></tr></thead><tbody id="tdDays"></tbody></table>
   <p class="note" id="tdNote" style="margin:10px 0 0"></p>
  </div>
@@ -384,5 +384,5 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
 <script src="config.js?v=7" defer></script>
 <script src="spots.js?v=6" defer></script>
 <script src="depthtiles.js?v=1" defer></script>
-<script src="app.js?v=12" defer></script>
+<script src="app.js?v=13" defer></script>
 </body></html>

@@ -43,7 +43,7 @@ function drawTide(s, ctx){
  const day = hoursOf(ctx.day + 'T00:00'), now = day + ctx.h, lag = s.k == 'lagoon';
  $('tdNote').textContent = lag && T ? 'Open coast near ' + T.src.n + '. Inside the lagoon the tide is usually later and weaker, so treat this as less reliable.' : T ? 'Model forecast, not a live gauge. Not for navigation.' : '';
  const next = T && T.ex.find(e => e.t > now);
- if (!next) { tdUI = null; $('tdBack').hidden = true; $('tdNow').textContent = loading || (!WX && !wxErr) ? 'Loading tide…' : 'Tide forecast not available'; $('tdSub').textContent = ''; $('tdSvg').innerHTML = ''; $('tdDays').innerHTML = ''; return; }
+ if (!next) { tdUI = null; $('tdNow').textContent = loading || (!WX && !wxErr) ? 'Loading tide…' : 'Tide forecast not available'; $('tdSub').textContent = ''; $('tdSvg').innerHTML = ''; $('tdDays').innerHTML = ''; return; }
  // today's curve
  const W = 340, H = 120, P = []; for (let h = 0; h <= 24; h += .25) { const v = T.at(day + h); if (v != null) P.push([h, v]); }
  const lo = Math.min(...P.map(p => p[1])), hi = Math.max(...P.map(p => p[1])), X = h => 8 + h / 24 * (W - 16), Y = v => 80 - (v - lo) / Math.max(.05, hi - lo) * 54;
@@ -67,17 +67,20 @@ function tideCursor(){
  const f = T.flow(t), up = next ? next.hi : T.slope(t) > 0, sl = f != null && f < .3, flow = f == null ? '' : f > .6 ? 'Water is moving well.' : sl ? 'Near slack water.' : 'Some movement.';
  const word = (up ? 'Rising' : 'Falling') + (sl ? ' slowly' : ''); $('tdNow').textContent = (tdSel == null ? '' : clock + ' · ') + word;
  let sub = flow; if (next) { const m = Math.max(1, Math.round((next.t - t) * 60)), dur = m >= 60 ? Math.floor(m / 60) + ' h ' + m % 60 + ' min' : m + ' min'; sub = (next.hi ? 'High' : 'Low') + ' tide at ' + hm(next.t) + (tdSel == null ? ', in ' + dur : ', ' + dur + ' later') + '. ' + flow; }
- $('tdSub').textContent = sub; $('tdBack').hidden = tdSel == null;
+ $('tdSub').textContent = sub;
  const s = $('tdSvg'); s.setAttribute('aria-valuenow', Math.round(h * 60)); s.setAttribute('aria-valuetext', clock + ', ' + word);
 }
-{ const s = $('tdSvg'); let drag = false;
- const pick = h => { tdSel = Math.max(0, Math.min(24, Math.round(h * 12) / 12)); tideCursor(); }; // steps of 5 minutes
+{ const s = $('tdSvg'); let drag = false, back = 0;
+ // letting go slides the line back to the present time
+ const home = () => { cancelAnimationFrame(back); if (tdSel == null) return; if (!tdUI || matchMedia('(prefers-reduced-motion: reduce)').matches) { tdSel = null; tideCursor(); return; }
+  const from = tdSel; let t0 = null; const step = t => { if (t0 == null) t0 = t; const p = Math.min(1, (t - t0) / 260); if (p < 1 && tdUI) { tdSel = from + (tdUI.now - from) * (1 - (1 - p) ** 3); tideCursor(); back = requestAnimationFrame(step); } else { tdSel = null; tideCursor(); } }; back = requestAnimationFrame(step); };
+ const pick = h => { cancelAnimationFrame(back); tdSel = Math.max(0, Math.min(24, Math.round(h * 12) / 12)); tideCursor(); }; // steps of 5 minutes
  const move = e => { const r = s.getBoundingClientRect(); pick(((e.clientX - r.left) / r.width * 340 - 8) / 324 * 24); };
  s.addEventListener('pointerdown', e => { if (!tdUI || e.button) return; drag = true; try { s.setPointerCapture(e.pointerId); } catch (x) {} move(e); });
  s.addEventListener('pointermove', e => { if (drag && tdUI) move(e); });
- ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => s.addEventListener(n, () => { drag = false; }));
- s.addEventListener('keydown', e => { if (!tdUI) return; const c = tdSel == null ? tdUI.now : tdSel, d = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25, PageUp: 1, PageDown: -1 }[e.key]; if (d) { e.preventDefault(); pick(c + d); } else if (e.key == 'Home' || e.key == 'End') { e.preventDefault(); pick(e.key == 'Home' ? 0 : 24); } else if (e.key == 'Escape') { tdSel = null; tideCursor(); } });
- $('tdBack').addEventListener('click', () => { tdSel = null; tideCursor(); }); }
+ ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => s.addEventListener(n, () => { if (!drag) return; drag = false; home(); }));
+ s.addEventListener('blur', () => { if (!drag) home(); });
+ s.addEventListener('keydown', e => { if (!tdUI) return; const c = tdSel == null ? tdUI.now : tdSel, d = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25, PageUp: 1, PageDown: -1 }[e.key]; if (d) { e.preventDefault(); pick(c + d); } else if (e.key == 'Home' || e.key == 'End') { e.preventDefault(); pick(e.key == 'Home' ? 0 : 24); } else if (e.key == 'Escape') home(); }); }
 
 // ---------- live weather ----------
 let WX = null, wxErr = null, loading = false;
