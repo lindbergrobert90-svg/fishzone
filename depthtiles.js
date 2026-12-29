@@ -2,7 +2,7 @@
 // Draws the depth zones as map tiles, cut exactly along the coastline (water shapes from the OpenFreeMap / OpenStreetMap tiles).
 // The GEBCO grid is about 450 m, so without this cut the colour spills onto land.
 const DepthTiles = (() => {
- const BOX = [78.5, 5, 83, 10.5]; // area covered by depth.json
+ const BOX = [78.51, 5.01, 82.99, 10.49]; // area covered by depth.json
  let colors = [], data = null, tpl = null; const water = new Map();
  const mx = lon => (lon + 180) / 360, my = lat => { const s = Math.sin(lat * Math.PI / 180); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
  const prep = ring => { const p = new Float64Array(ring.length * 2); let a = 9, b = 9, c = -9, d = -9; ring.forEach((q, i) => { const x = p[i * 2] = mx(q[0]), y = p[i * 2 + 1] = my(q[1]); if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; }); return { p, bb: [a, b, c, d] }; };
@@ -33,7 +33,8 @@ const DepthTiles = (() => {
   const [D, W] = await Promise.all([load(), getWater(wz, wx, wy).catch(() => null)]);
   const k = n * S, ox = x * S, oy = y * S, hit = b => b[2] * n >= x && b[0] * n <= x + 1 && b[3] * n >= y && b[1] * n <= y + 1;
   const path = (g, p, close) => { let lx = 1e9, ly = 1e9; const N = p.length; for (let i = 0; i < N; i += 2) { const X = p[i] * k - ox, Y = p[i + 1] * k - oy; if (!i) g.moveTo(X, Y); else if (i == N - 2 || Math.abs(X - lx) + Math.abs(Y - ly) > .7) g.lineTo(X, Y); else continue; lx = X; ly = Y; } if (close) g.closePath(); };
-  const mask = (g, ok) => { g.globalCompositeOperation = 'destination-in'; g.beginPath(); const f = 2 ** sh, dx = (x - wx * f) * S, dy = (y - wy * f) * S; for (const w of W) if (ok(w.cls)) for (const r of w.rings) { for (let i = 0; i < r.length; i += 2) { const X = r[i] * f * S - dx, Y = r[i + 1] * f * S - dy; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.closePath(); } g.fillStyle = '#000'; g.fill('nonzero'); g.globalCompositeOperation = 'source-over'; };
+  // The water shape is drawn on its own canvas first: an empty shape must erase everything (inland tiles have no sea).
+  const mask = (g, ok) => { const c = cv(S), m = c.getContext('2d'), f = 2 ** sh, dx = (x - wx * f) * S, dy = (y - wy * f) * S; m.beginPath(); for (const w of W) if (ok(w.cls)) for (const r of w.rings) { for (let i = 0; i < r.length; i += 2) { const X = r[i] * f * S - dx, Y = r[i + 1] * f * S - dy; i ? m.lineTo(X, Y) : m.moveTo(X, Y); } m.closePath(); } m.fill('nonzero'); g.globalCompositeOperation = 'destination-in'; g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-over'; };
   const top = cv(S), g = top.getContext('2d');
   D.bands.forEach((b, i) => { g.fillStyle = colors[i]; g.beginPath(); for (const q of b.polys) if (hit(q.bb)) for (const r of q.r) path(g, r.p, true); g.fill('evenodd'); });
   g.strokeStyle = '#eafcff'; g.globalAlpha = z > 10 ? .6 : z > 8 ? .4 : .2; g.lineWidth = (z > 11 ? 1.2 : .8) * S / 256; g.lineJoin = 'round'; g.beginPath(); for (const l of D.lines) if (hit(l.bb)) path(g, l.p); g.stroke(); g.globalAlpha = 1;
