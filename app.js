@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const TZ = 5.5, R = Math.PI / 180, TZNAME = 'Asia/Colombo';
-const CACHE_KEY = 'fz_wx_v1', MAX_AGE = 30 * 60e3;
+const CACHE_KEY = 'fz_wx_v2', MAX_AGE = 30 * 60e3;
 const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
 
 let st = Object.assign({ spot: 'negombo', mode: 'all' }, store.get('fz_state') || {});
@@ -18,6 +18,46 @@ const fmt = h => { h = ((h % 24) + 24) % 24; let H = Math.floor(h), M = Math.rou
 function sun(s, N){ const B = 2 * Math.PI * (N - 81) / 364, eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B); const dec = 23.44 * Math.sin(2 * Math.PI * (284 + N) / 365) * R, lat = s.lat * R; const cH = (Math.sin(-.833 * R) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec)); const H = Math.acos(Math.max(-1, Math.min(1, cH))) / R / 15; const noon = 12 + (82.5 - s.lon) * 4 / 60 - eot / 60; return { noon, rise: noon - H, set: noon + H }; }
 function moon(){ const jd = Date.now() / 864e5 + 2440587.5; let a = ((jd - 2451550.1) / 29.530588) % 1; if (a < 0) a++; const ill = (1 - Math.cos(2 * Math.PI * a)) / 2; const nm = ['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'][Math.floor(a * 8 + .5) % 8]; return { a, ill, nm }; }
 function tide(sn, mo){ const hi = (sn.noon + mo.a * 24 + 1) % 12.42; return { hi, m: h => Math.abs(Math.sin(2 * Math.PI * (h - hi) / 12.42)) }; }
+
+// ---------- tide forecast (Open-Meteo marine sea level, hourly) ----------
+// Lagoons have no data of their own: use the nearest sea spot and say so.
+const hoursOf = key => Date.parse(key + 'Z') / 36e5; // local time as plain hours
+const tideMemo = new Map();
+function tideOf(s){
+ if (s.k == 'lake' || !WX) return null;
+ const has = x => { const d = WX.spots[x.id], H = d && d.m && d.m.hourly; return H && Array.isArray(H.sea_level_height_msl) && H.sea_level_height_msl.filter(v => typeof v == 'number').length > 24; };
+ const src = s.k == 'sea' ? (has(s) ? s : null) : seaSpots().filter(has).sort((p, q) => Math.hypot(p.lat - s.lat, p.lon - s.lon) - Math.hypot(q.lat - s.lat, q.lon - s.lon))[0];
+ if (!src) return null;
+ const memo = tideMemo.get(src.id); if (memo && memo.at == WX.at) return memo.T;
+ const H = WX.spots[src.id].m.hourly, t0 = hoursOf(H.time[0]), v = H.sea_level_height_msl, n = v.length, ok = i => i >= 0 && i < n && typeof v[i] == 'number';
+ // smooth curve through the hourly values
+ const at = t => { const x = t - t0, i = Math.floor(x), f = x - i; if (!ok(i) || !ok(i + 1)) return ok(i) && f < 1e-6 ? v[i] : null; const p1 = v[i], p2 = v[i + 1], p0 = ok(i - 1) ? v[i - 1] : p1, p3 = ok(i + 2) ? v[i + 2] : p2; return p1 + .5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0))); };
+ const ex = []; for (let i = 1; i < n - 1; i++) { if (!ok(i - 1) || !ok(i) || !ok(i + 1)) continue; const hi = v[i] > v[i - 1] && v[i] >= v[i + 1], lo = v[i] < v[i - 1] && v[i] <= v[i + 1]; if (!hi && !lo) continue; const q = v[i - 1] - 2 * v[i] + v[i + 1], o = q ? .5 * (v[i - 1] - v[i + 1]) / q : 0; ex.push({ t: t0 + i + o, hi, v: v[i] - .25 * (v[i - 1] - v[i + 1]) * o }); }
+ const slope = t => { const p = at(t - .5), q = at(t + .5); return p == null || q == null ? null : q - p; };
+ const T = { src, at, ex, slope, flow: t => { const c = slope(t); if (c == null) return null; let m = .02; for (let k = -12; k <= 12; k++) { const q = slope(t + k); if (q != null) m = Math.max(m, Math.abs(q)); } return Math.min(1, Math.abs(c) / m); } };
+ tideMemo.set(src.id, { at: WX.at, T }); return T; }
+const hm = t => fmt(t % 24);
+function drawTide(s, ctx){
+ const card = $('tideCard'), T = tideOf(s); card.hidden = s.k == 'lake'; if (card.hidden) return;
+ const day = hoursOf(ctx.day + 'T00:00'), now = day + ctx.h, lag = s.k == 'lagoon';
+ $('tdNote').textContent = lag && T ? 'Open coast near ' + T.src.n + '. Inside the lagoon the tide is usually later and weaker, so treat this as less reliable.' : T ? 'Model forecast, not a live gauge. Not for navigation.' : '';
+ const next = T && T.ex.find(e => e.t > now);
+ if (!next) { $('tdNow').textContent = loading ? 'Loading tide…' : 'Tide forecast not available'; $('tdSub').textContent = ''; $('tdSvg').innerHTML = ''; $('tdDays').innerHTML = ''; return; }
+ const f = T.flow(now), left = next.t - now;
+ $('tdNow').textContent = f != null && f < .3 ? (next.hi ? 'Rising slowly' : 'Falling slowly') : next.hi ? 'Rising' : 'Falling';
+ const rest = Math.max(1, Math.round(left * 60)), dur = rest >= 60 ? Math.floor(rest / 60) + ' h ' + rest % 60 + ' min' : rest + ' min';
+ $('tdSub').textContent = (next.hi ? 'High' : 'Low') + ' tide at ' + hm(next.t) + ', in ' + dur + (f == null ? '' : f > .6 ? '. Water is moving well.' : f < .3 ? '. Near slack water.' : '. Some movement.');
+ // today's curve
+ const W = 340, H = 120, P = []; for (let h = 0; h <= 24; h += .25) { const v = T.at(day + h); if (v != null) P.push([h, v]); }
+ const lo = Math.min(...P.map(p => p[1])), hi = Math.max(...P.map(p => p[1])), X = h => 8 + h / 24 * (W - 16), Y = v => 94 - (v - lo) / Math.max(.05, hi - lo) * 66;
+ const line = P.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''), today = T.ex.filter(e => e.t >= day && e.t < day + 24), cur = T.at(now);
+ $('tdSvg').innerHTML = `<path d="${line}L${X(P[P.length - 1][0]).toFixed(1)} 100L${X(P[0][0]).toFixed(1)} 100Z" fill="#45e3c2" opacity=".14"/><path d="${line}" fill="none" stroke="#45e3c2" stroke-width="2.5" stroke-linejoin="round"/>` +
+  today.map(e => { const x = X(e.t - day); return `<text x="${Math.max(18, Math.min(W - 18, x)).toFixed(1)}" y="${(e.hi ? Y(e.v) - 9 : Y(e.v) + 17).toFixed(1)}" text-anchor="middle" fill="#eaf4f8" font-size="12" font-weight="600">${hm(e.t)}</text>`; }).join('') +
+  (cur != null ? `<line x1="${X(ctx.h).toFixed(1)}" x2="${X(ctx.h).toFixed(1)}" y1="14" y2="100" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/><circle cx="${X(ctx.h).toFixed(1)}" cy="${Y(cur).toFixed(1)}" r="5.5" fill="#fff" stroke="#0b1a26" stroke-width="2"/>` : '') +
+  [0, 6, 12, 18, 24].map(h => `<text x="${X(h)}" y="117" text-anchor="${h == 0 ? 'start' : h == 24 ? 'end' : 'middle'}" fill="#8fa4b3" font-size="11">${String(h % 24).padStart(2, '0')}</text>`).join('');
+ $('tdSvg').setAttribute('aria-label', 'Tide today: ' + today.map(e => (e.hi ? 'high ' : 'low ') + hm(e.t)).join(', '));
+ $('tdDays').innerHTML = [0, 1, 2].map(k => { const d = day + k * 24, E = T.ex.filter(e => e.t >= d && e.t < d + 24); if (!E.length) return ''; const nm = k == 0 ? 'Today' : k == 1 ? 'Tomorrow' : new Date(d * 36e5).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); const g = w => E.filter(e => e.hi == w).map(e => hm(e.t)).join(' · ') || '–'; return `<tr><td>${nm}</td><td>${g(true)}</td><td>${g(false)}</td></tr>`; }).join('');
+}
 
 // ---------- live weather ----------
 let WX = null, wxErr = null, loading = false;
@@ -34,7 +74,7 @@ async function fetchWX(){
    '&past_days=3&forecast_days=3&timezone=' + encodeURIComponent(TZNAME);
   const ss = seaSpots(), off = ss.map(offshore);
   const mu = 'https://marine-api.open-meteo.com/v1/marine?latitude=' + off.map(o => o[0]).join(',') + '&longitude=' + off.map(o => o[1]).join(',') +
-   '&current=wave_height,sea_surface_temperature&hourly=wave_height&forecast_days=3&timezone=' + encodeURIComponent(TZNAME);
+   '&current=wave_height,sea_surface_temperature&hourly=wave_height,sea_level_height_msl&past_days=1&forecast_days=3&timezone=' + encodeURIComponent(TZNAME);
   const [fr, mr] = await Promise.all([fetch(fu), fetch(mu).catch(() => null)]);
   if (!fr.ok) { let why = 'HTTP ' + fr.status; try { const j = await fr.json(); if (j && j.reason) why = j.reason; } catch (e) {} throw new Error(why); }
   let f = await fr.json(); if (!Array.isArray(f)) f = [f];
@@ -50,7 +90,7 @@ function ensureWX(){ if (!WX || Date.now() - WX.at > MAX_AGE) fetchWX(); }
 
 // conditions for a spot at an hour key like "2026-12-17T06:00"
 function condAt(s, key){
- const fb = Object.assign({ live: false }, s.c), d = WX && WX.spots[s.id];
+ const fb = Object.assign({ live: false, key }, s.c), d = WX && WX.spots[s.id];
  if (!d || !d.f || !d.f.hourly) return fb;
  const H = d.f.hourly, i = H.time.indexOf(key); if (i < 0) return fb;
  const num = (a, j) => (a && typeof a[j] == 'number') ? a[j] : null;
@@ -59,7 +99,7 @@ function condAt(s, key){
  let v = fb.v;
  if (s.k == 'sea' && d.m && d.m.hourly) { const j = d.m.hourly.time.indexOf(key), wv = j >= 0 ? num(d.m.hourly.wave_height, j) : null; if (wv != null) v = wv; }
  const w = num(H.wind_speed_10m, i);
- return { live: true, w: w != null ? Math.round(w) : fb.w, g: num(H.wind_gusts_10m, i), v: Math.round(v * 10) / 10, r: Math.round(rain), p: dp <= -1 ? -1 : dp >= 1 ? 1 : 0, t: num(H.temperature_2m, i), code: num(H.weather_code, i), pp: num(H.precipitation_probability, i), pr: p0 };
+ return { live: true, key, w: w != null ? Math.round(w) : fb.w, g: num(H.wind_gusts_10m, i), v: Math.round(v * 10) / 10, r: Math.round(rain), p: dp <= -1 ? -1 : dp >= 1 ? 1 : 0, t: num(H.temperature_2m, i), code: num(H.weather_code, i), pp: num(H.precipitation_probability, i), pr: p0 };
 }
 const WMO = c => c == null ? ['Unknown','cloud'] : c == 0 ? ['Clear sky','sun'] : c == 1 ? ['Mainly clear','sun'] : c == 2 ? ['Partly cloudy','part'] : c == 3 ? ['Overcast','cloud'] : c <= 48 ? ['Fog','fog'] : c <= 57 ? ['Drizzle','rain'] : c <= 67 ? ['Rain','rain'] : c <= 77 ? ['Snow','cloud'] : c <= 82 ? ['Rain showers','rain'] : ['Thunderstorm','storm'];
 const ICON = {
@@ -85,7 +125,7 @@ function seasonS(s, m){ if (s.co == 'i') return .85; if (s.co == 'w') return (m 
 function timeS(h, sn){ const d = Math.min(Math.abs(h - sn.rise), Math.abs(h - sn.set)); if (d < 1.5) return 1; if (d < 3) return .75; return (h < sn.rise || h > sn.set) ? .6 : .5; }
 function score(s, h, ctx, c){
  const sn = sun(s, ctx.N), mo = ctx.mo, td = tide(sn, mo), cl = clarity(turb(s, c)), md = st.mode;
- const ts = timeS(h, sn), ss = seasonS(s, ctx.m), tm = td.m(h);
+ const ts = timeS(h, sn), ss = seasonS(s, ctx.m), T = c.key && tideOf(s), tt = T ? hoursOf(c.key.slice(0, 10) + 'T00:00') + h : 0, fl = T ? T.flow(tt) : null, tm = fl != null ? fl : td.m(h);
  const cls = md == 'lagoon' ? ({ 1: .9, .75: 1, .4: .7 })[cl.s] : md == 'gt' ? ({ 1: 1, .75: .6, .4: .2 })[cl.s] : cl.s;
  const V = {
   Wind: [wS(c.w), c.w + ' km/h' + (c.g ? ', gusts ' + Math.round(c.g) : '') + ' · ' + (c.w < 3 ? 'flat calm' : c.w <= 20 ? 'comfortable' : c.w <= 30 ? 'getting rough' : 'too windy')],
@@ -93,14 +133,14 @@ function score(s, h, ctx, c){
   Water: [cls, cl.l + ' · ' + c.r + ' mm rain in 72 h'],
   Pressure: [pS(c.p), c.p < 0 ? 'Falling · fish often feed before a front' : c.p > 0 ? 'Rising · bites can slow after a front' : 'Steady'],
   Time: [ts, ts == 1 ? (Math.abs(h - sn.rise) < Math.abs(h - sn.set) ? 'Dawn window' : 'Dusk window') : (h < sn.rise || h > sn.set) ? 'Night' : 'Bright midday'],
-  Tide: [.5 + .5 * tm, tm > .6 ? 'Moving tide (estimate)' : 'Near slack tide (estimate)'],
+  Tide: [.5 + .5 * tm, (fl != null ? (T.slope(tt) > 0 ? 'Rising' : 'Falling') + (tm > .6 ? ' · moving well' : tm < .3 ? ' · near slack' : ' · some movement') : tm > .6 ? 'Moving tide' : 'Near slack tide') + (fl == null ? ' (estimate)' : s.k == 'lagoon' ? ' (open coast)' : '')],
   Moon: [.6 + .4 * Math.abs(Math.cos(2 * Math.PI * mo.a)), mo.nm + ' · ' + Math.round(mo.ill * 100) + '% lit'],
   Season: [ss, s.co == 'i' ? 'Fishable all year' : ss == 1 ? 'Calm season on this coast' : ss < .5 ? 'Monsoon side · rough season' : 'Between seasons']
  };
  const W = BASE[s.k], mul = MUL[md] || {}; let sum = 0;
  const P = Object.keys(W).map(n => { const w = W[n] * (mul[n] || 1); sum += w; return { n, v: V[n][0], w, t: V[n][1] }; });
  const tot = Math.round(100 * Math.pow(P.reduce((a, p) => a + p.v * p.w, 0) / sum, 1.6));
- return { tot, P, cl, sn, td };
+ return { tot, P, cl, sn, td, tm };
 }
 const tier = x => x >= 75 ? ['Great', '#45e3c2'] : x >= 60 ? ['Good', '#2a9d8f'] : x >= 45 ? ['Fair', '#4b7f8c'] : ['Poor', '#3b4f5e'];
 const VERD = { Great: 'Excellent conditions', Good: 'Good conditions', Fair: 'Fair conditions', Poor: 'Poor conditions' };
@@ -124,7 +164,7 @@ const BAIT = {
  lagoon: { t: 'Barramundi, snapper', clear: ['Suspending minnow 80–110 mm along mangrove edges', 'Soft plastic paddle tail 3–4 in, natural colour'], murky: ['Rattling or vibe lures; fish slower and closer to cover', 'Live prawn or mullet on a light float'], deep: 'Fish drains and points as the tide starts to run out', m: 'Spinning and bait' },
  fresh: { t: 'Snakehead, tilapia, mahseer', clear: ['Snakehead: hollow frog or weedless soft plastic over weed', 'Mahseer: small spoon or spinner in running water'], murky: ['Snakehead: noisy topwater, buzzbait', 'Tilapia: bread, dough or worm on a small hook under a float'], deep: 'Fish shaded banks and inlets where water flows in', m: 'Lure and float' }
 };
-function drawBait(s, r, ctx){ const g = st.mode != 'all' ? st.mode : s.t[0], B = BAIT[g], h = ctx.h, ts = timeS(h, r.sn), mv = s.k != 'lake' ? r.td.m(h) : 0, L = r.cl.s >= .75 ? B.clear : B.murky;
+function drawBait(s, r, ctx){ const g = st.mode != 'all' ? st.mode : s.t[0], B = BAIT[g], h = ctx.h, ts = timeS(h, r.sn), mv = s.k != 'lake' ? r.tm : 0, L = r.cl.s >= .75 ? B.clear : B.murky;
  const when = ts == 1 ? 'Prime light window now: fish shallow and on the surface.' : ts >= .75 ? 'Light is good; stay near structure and shade.' : (h < r.sn.rise || h > r.sn.set) ? 'Night: slow baits and bait fishing work best.' : 'Bright midday: go deeper, slower, or wait for the evening window.';
  const tideT = s.k == 'lake' ? 'Reservoir: no tide. Fish wind-blown banks where food gathers.' : mv > .6 ? 'Tide is moving: fish points, channels and drains now.' : 'Near slack tide: move spots; fish start again as it turns.';
  $('baitFor').textContent = 'For ' + B.t;
@@ -161,8 +201,9 @@ function draw(){
  $('sName').textContent = s.n; $('sReg').textContent = s.r; $('pot').hidden = !s.pot; $('fish').textContent = s.f;
  $('sw').style.background = r.cl.col; $('clar').textContent = r.cl.l + ' (estimate)';
  $('clarT').textContent = st.mode == 'gt' && r.cl.s < 1 ? 'GT bite best in clear water: try the drop-off' : r.cl.s == 1 ? 'Good for lures and sight fishing' : r.cl.s > .5 ? 'Bright lures or bait work best' : 'Bait with scent; fish the clearer edges';
- const hi = s.k != 'lake' ? [r.td.hi, r.td.hi + 12.42].filter(x => x < 24).map(fmt)[0] : null;
- $('stats').innerHTML = [[nw.txt, 'Next best window'], [fmt(r.sn.rise) + ' / ' + fmt(r.sn.set), 'Sunrise / sunset'], hi ? [hi, 'High tide (est.)'] : [ctx.mo.nm, 'Moon']].map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+ const tf = tideOf(s), nh1 = tf && tf.ex.find(e => e.hi && e.t > hoursOf(ctx.day + 'T00:00') + ctx.h), hi = s.k == 'lake' ? null : nh1 ? hm(nh1.t) : [r.td.hi, r.td.hi + 12.42].filter(x => x < 24).map(fmt)[0];
+ $('stats').innerHTML = [[nw.txt, 'Next best window'], [fmt(r.sn.rise) + ' / ' + fmt(r.sn.set), 'Sunrise / sunset'], hi ? [hi, nh1 ? 'Next high tide' : 'High tide (est.)'] : [ctx.mo.nm, 'Moon']].map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+ drawTide(s, ctx);
  $('reps').hidden = !s.rep; $('reps').innerHTML = s.rep ? '<b>Reported catches</b>' + s.rep.map(x => `<div>${esc(x[0])} · <a href="${esc(x[2])}" target="_blank" rel="noopener">${esc(x[1])}</a></div>`).join('') : '';
  // forecast tab
  const nh = Math.floor(ctx.h);

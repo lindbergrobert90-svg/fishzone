@@ -254,6 +254,8 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
 .pinf input{display:block;width:100%;margin-top:4px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
 .pinmk{width:18px;height:18px;transform:rotate(45deg);background:#c084fc;border:2px solid #0b1a26;border-radius:3px;cursor:pointer}
 #map.pinning{outline:2px dashed var(--mint);outline-offset:3px}
+.tdsvg{display:block;width:100%;max-width:560px;margin:12px auto 6px;font-family:Inter,sans-serif}
+.td{width:100%;border-collapse:collapse;font-size:14.5px}.td th{text-align:left;color:var(--mute);font-weight:500;font-size:13px;padding:6px 0}.td td{padding:9px 0;border-top:1px solid var(--line)}.td td+td{font-weight:600}
 .foot{font-size:12.5px;color:var(--mute);text-align:center;padding:8px 0 16px}
 .err{background:#5a2a1a;border:1px solid #8a4a2a;color:#ffd9c7;border-radius:14px;padding:10px 14px;font-size:14px}
 </style>
@@ -288,6 +290,13 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
   <div class="water"><div class="swatch" id="sw"></div><div><b id="clar"></b><span id="clarT"></span></div></div>
   <div class="stats" id="stats"></div>
   <div class="reps" id="reps" hidden></div>
+ </div>
+ <div class="card" id="tideCard" hidden>
+  <div class="chead"><h2>Tide</h2><span class="note">Forecast</span></div>
+  <div class="verdict" id="tdNow"></div><div class="vsub" id="tdSub"></div>
+  <svg class="tdsvg" id="tdSvg" viewBox="0 0 340 120" role="img" aria-label="Tide today"></svg>
+  <table class="td"><thead><tr><th>Day</th><th>High</th><th>Low</th></tr></thead><tbody id="tdDays"></tbody></table>
+  <p class="note" id="tdNote" style="margin:10px 0 0"></p>
  </div>
 </section>
 
@@ -365,12 +374,12 @@ table.fc td.sc b{display:inline-block;min-width:34px;text-align:center;border-ra
   <div class="chips" id="fil"><button data-f="all" aria-pressed="true">All spots</button><button data-f="spot" aria-pressed="false">This spot</button></div></div>
  <div class="feed" id="feed"><p class="note">Loading catches…</p></div>
 </section>
-<p class="foot">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Map © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Satellite: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (contains modified Copernicus Sentinel data 2016 &amp; 2017). Depths: <a href="https://www.gebco.net" target="_blank" rel="noopener">GEBCO Compilation Group (2026) GEBCO 2026 Grid</a>, simplified, not for navigation. Tide times are estimates. <a href="privacy.html">Privacy policy</a></p>
+<p class="foot">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Map © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Satellite: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (contains modified Copernicus Sentinel data 2016 &amp; 2017). Depths: <a href="https://www.gebco.net" target="_blank" rel="noopener">GEBCO Compilation Group (2026) GEBCO 2026 Grid</a>, simplified, not for navigation. Tides are a model forecast (Open-Meteo, Météo-France), not for navigation. <a href="privacy.html">Privacy policy</a></p>
 </main>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
 <script src="config.js?v=7" defer></script>
 <script src="spots.js?v=6" defer></script>
 <script src="depthtiles.js?v=1" defer></script>
-<script src="app.js?v=10" defer></script>
+<script src="app.js?v=11" defer></script>
 </body></html>
