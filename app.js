@@ -209,6 +209,7 @@ function applyBase(){
  if (!map || !styleReady) return; // runs again when the map has loaded
  const L = map.getStyle().layers, sym = L.filter(l => l.type == 'symbol' && l.layout && l.layout['text-field'] && !l.id.startsWith('fz-'));
  if (sat && !map.getLayer('fz-sat')) { if (!map.getSource('fz-sat')) map.addSource('fz-sat', SAT); const first = L.find(l => l.id == 'fz-depth-tiles') || L.find(l => l.type == 'symbol'); map.addLayer({ id: 'fz-sat', type: 'raster', source: 'fz-sat', paint: { 'raster-brightness-max': 1, 'raster-saturation': .1, 'raster-contrast': .08 } }, first && first.id); }
+ map.setMaxZoom(sat ? 14 : 20); // the free photos are about 10 m per pixel and turn blurry beyond this
  if (!sat && map.getLayer('fz-sat')) { map.removeLayer('fz-sat'); map.removeSource('fz-sat'); }
  // the style draws its thick black roads above the photo: hide them on satellite, keep the names
  const cut = L.findIndex(l => l.type == 'symbol');
