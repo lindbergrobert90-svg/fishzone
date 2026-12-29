@@ -14,5 +14,6 @@ Phase 3: sign-in (Google or email link), catch reports with photos, AI fish scan
 
 - `supabase/schema.sql`: tables, security rules and photo storage. Run it once in the Supabase SQL Editor.
 - `supabase/hidden-spots.sql`: update for databases created before 25 Dec 2026; keeps hidden spots private.
+- `supabase/catch-depth.sql`: adds the optional water depth to catches (run after `hidden-spots.sql`).
 - `supabase/functions/identify-fish`: AI species identification. Needs the secret `ANTHROPIC_API_KEY`.
 - `config.js`: the Supabase project URL and anon public key.
