@@ -49,7 +49,7 @@ function drawTide(s, ctx){
  $('tdSub').textContent = (next.hi ? 'High' : 'Low') + ' tide at ' + hm(next.t) + ', in ' + dur + (f == null ? '' : f > .6 ? '. Water is moving well.' : f < .3 ? '. Near slack water.' : '. Some movement.');
  // today's curve
  const W = 340, H = 120, P = []; for (let h = 0; h <= 24; h += .25) { const v = T.at(day + h); if (v != null) P.push([h, v]); }
- const lo = Math.min(...P.map(p => p[1])), hi = Math.max(...P.map(p => p[1])), X = h => 8 + h / 24 * (W - 16), Y = v => 94 - (v - lo) / Math.max(.05, hi - lo) * 66;
+ const lo = Math.min(...P.map(p => p[1])), hi = Math.max(...P.map(p => p[1])), X = h => 8 + h / 24 * (W - 16), Y = v => 80 - (v - lo) / Math.max(.05, hi - lo) * 54;
  const line = P.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''), today = T.ex.filter(e => e.t >= day && e.t < day + 24), cur = T.at(now);
  $('tdSvg').innerHTML = `<path d="${line}L${X(P[P.length - 1][0]).toFixed(1)} 100L${X(P[0][0]).toFixed(1)} 100Z" fill="#45e3c2" opacity=".14"/><path d="${line}" fill="none" stroke="#45e3c2" stroke-width="2.5" stroke-linejoin="round"/>` +
   today.map(e => { const x = X(e.t - day); return `<text x="${Math.max(18, Math.min(W - 18, x)).toFixed(1)}" y="${(e.hi ? Y(e.v) - 9 : Y(e.v) + 17).toFixed(1)}" text-anchor="middle" fill="#eaf4f8" font-size="12" font-weight="600">${hm(e.t)}</text>`; }).join('') +
