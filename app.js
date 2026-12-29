@@ -42,7 +42,7 @@ function drawTide(s, ctx){
  const day = hoursOf(ctx.day + 'T00:00'), now = day + ctx.h, lag = s.k == 'lagoon';
  $('tdNote').textContent = lag && T ? 'Open coast near ' + T.src.n + '. Inside the lagoon the tide is usually later and weaker, so treat this as less reliable.' : T ? 'Model forecast, not a live gauge. Not for navigation.' : '';
  const next = T && T.ex.find(e => e.t > now);
- if (!next) { $('tdNow').textContent = loading ? 'Loading tide…' : 'Tide forecast not available'; $('tdSub').textContent = ''; $('tdSvg').innerHTML = ''; $('tdDays').innerHTML = ''; return; }
+ if (!next) { $('tdNow').textContent = loading || (!WX && !wxErr) ? 'Loading tide…' : 'Tide forecast not available'; $('tdSub').textContent = ''; $('tdSvg').innerHTML = ''; $('tdDays').innerHTML = ''; return; }
  const f = T.flow(now), left = next.t - now;
  $('tdNow').textContent = f != null && f < .3 ? (next.hi ? 'Rising slowly' : 'Falling slowly') : next.hi ? 'Rising' : 'Falling';
  const rest = Math.max(1, Math.round(left * 60)), dur = rest >= 60 ? Math.floor(rest / 60) + ' h ' + rest % 60 + ' min' : rest + ' min';
